@@ -212,17 +212,17 @@ func check_shift_offer() -> void:
 	menu._step(1)
 	check(menu.pick == pick, "the desk responded through the shift offer")
 
-	var back = InputEventAction.new()
-	back.action = "ui_cancel"
-	back.pressed = true
-	get_viewport().push_input(back, true)
+	var primary = get_viewport().gui_get_focus_owner() as Button
+	var dismiss = primary.get_node(primary.focus_next) as Button if primary != null else null
+	if dismiss == null or dismiss.text != "Keep browsing":
+		check(false, "the shift offer did not provide a browsing button")
+		return
+	dismiss.pressed.emit()
 	check(menu.shift_offer == null and get_viewport().gui_get_focus_owner() == menu.go, "dismissing the shift offer did not restore menu focus")
-	for i in MainMenu.SHIFT_STEPS:
+	for i in MainMenu.SHIFT_STEPS - 1:
 		menu._step(1)
-	check(menu.shift_offer == null, "the shift offer ignored its dismissal cooldown")
-	menu.shift_offer_after = 0
-	for i in MainMenu.SHIFT_STEPS:
-		menu._step(1)
+	check(menu.shift_offer == null, "the reopened shift offer counted steps from before dismissal")
+	menu._step(1)
 
 	var start = get_viewport().gui_get_focus_owner() as Button
 	if menu.shift_offer == null or start == null or start.text != "Play Multiverse Shift":

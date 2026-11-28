@@ -15,7 +15,6 @@ signal start_requested(config: Dictionary)
 const EDGE = 16.0
 const SHIFT_STEPS = 6
 const SHIFT_WINDOW_MS = 1600
-const SHIFT_COOLDOWN_MS = 6000
 
 var main: Node
 var packs: Array = []
@@ -38,7 +37,6 @@ var quit: Button
 var active_screen: Control
 var shift_offer: ColorRect
 var recent_steps: Array[int] = []
-var shift_offer_after = 0
 
 func setup(owner_main: Node) -> void:
 	main = owner_main
@@ -168,8 +166,6 @@ func _choose(index: int) -> void:
 	_record_dimension_change(Time.get_ticks_msec())
 
 func _record_dimension_change(now: int) -> void:
-	if now < shift_offer_after:
-		return
 	while not recent_steps.is_empty() and recent_steps.front() < now - SHIFT_WINDOW_MS:
 		recent_steps.pop_front()
 	recent_steps.append(now)
@@ -228,7 +224,6 @@ func _dismiss_shift_offer() -> void:
 	shift_offer.hide()
 	shift_offer.queue_free()
 	shift_offer = null
-	shift_offer_after = Time.get_ticks_msec() + SHIFT_COOLDOWN_MS
 	_restore_menu_focus()
 
 func _preview_shift_offer() -> void:
