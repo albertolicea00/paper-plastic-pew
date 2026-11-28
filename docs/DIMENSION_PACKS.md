@@ -121,7 +121,7 @@ Rules:
 - A shift rebuilds every shape on the same frame. Get meshes through `box()`, `sphere()`, `capsule()`, `cylinder()`, `cone()` or `shared(key, callable)`, which cache them; never create a new mesh per call. Add nodes with `add(parent, mesh, position, role, palette_key, euler)`.
 - Keep no reference to the pack in the builder; use `Dimensions.hub.active` if you need it.
 
-`names` in `pack.json` can rename the blaster (`blaster`) and The Warden (`warden`) in the HUD. `pickup_soul` in the palette sets soul color.
+`names` in `pack.json` can rename the blaster (`blaster`) and The Warden (`warden`) in the HUD. `pickup_soul` in the palette sets soul color. `effect_ember`, `effect_frost`, and `effect_arc` tint combat particles. `companion_bird` and `companion_blade` tint Inkwing and the orbiting kunai. These colors have shared defaults.
 
 Survival generates an unbounded arena and streams props around the player. Arena geometry is shared across dimensions.
 

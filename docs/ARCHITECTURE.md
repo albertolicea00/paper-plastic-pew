@@ -9,7 +9,9 @@ game/
     match.gd           one play session: arena, actors, camera, pickups
     director.gd        endless wave progression and boss spawns
     actor.gd           base for anything that moves, shoots and takes damage
-    player.gd enemy.gd twin-stick player; AI for enemies and bosses
+    player.gd enemy.gd twin-stick player; AI and statuses for enemies and bosses
+    run_build.gd       upgrade catalog, draft eligibility and run limits
+    arsenal.gd         player-owned elemental effects, companions and fusions
     projectiles.gd     every bullet, swept on the CPU, two MultiMesh draws
     arena.gd           streams a procedural arena around the player
     twin_input.gd      mouse + keyboard, gamepad and touch as one twin stick

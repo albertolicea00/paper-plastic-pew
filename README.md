@@ -60,15 +60,7 @@ Built around a modular **Dimension Pack** architecture so new styles can be adde
 
 Pick a dimension and difficulty, then survive as many waves as you can in a generated, unbounded map. Every fifth wave brings a boss. The first boss is **The Warden**.
 
-Defeated enemies drop souls. Standard enemies drop 1, tanks drop 3, and The Warden drops 8. When you collect enough, the fight pauses and you choose one card for your blaster.
-
-| Card | Effect |
-| --- | --- |
-| Bigger Shots | Increases projectile size and hit area. |
-| Rapid Fire | Increases shots per second. |
-| Spread Shot | Fires two, then three projectiles in a fan. |
-
-Each choice raises the next soul target, and extra souls carry over. Upgrades reset each run.
+Defeated enemies drop souls. Standard enemies drop 1, tanks drop 3, and The Warden drops 8. Collect enough souls to pause the fight and draft a card. A run can combine 20 picks, 3 families, and 2 fusions. See the [Arsenal guide](docs/ARSENAL.md) for the complete card list, ranks, prerequisites, and example builds.
 
 ## Platforms & Language
 
