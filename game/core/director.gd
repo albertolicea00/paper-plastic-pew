@@ -5,11 +5,9 @@ extends Node
 const BOSS_INTERVAL = 5
 const BOSS_ROSTER = ["warden", "foldsmith"]
 const HOSTILE_LIMIT = 28
-const TOUGHNESS = [0.7, 1.0, 1.35]
-const WOBBLE = [9.0, 4.0, 1.0]
+const FULL_PRESSURE_WAVE = 18
 
 var game: GameMatch
-var level = 1
 var wave = 0
 var state = "rest"
 var timer = 2.0
@@ -20,7 +18,6 @@ var boss: Actor
 var shift_timer = 0.0
 
 func start() -> void:
-	level = clampi(int(game.config.get("difficulty", 1)), 0, 2)
 	shift_timer = randf_range(10.0, 15.0)
 
 func _physics_process(delta: float) -> void:
@@ -39,7 +36,7 @@ func _physics_process(delta: float) -> void:
 		"fight":
 			drip -= delta
 			if not queue.is_empty() and drip <= 0.0 and hostiles < HOSTILE_LIMIT:
-				drip = 0.4
+				drip = lerpf(0.55, 0.30, pressure(wave))
 				_spawn_enemy(queue.pop_back(), _far_spawn())
 			if queue.is_empty() and hostiles <= 0:
 				_wave_cleared()
@@ -47,20 +44,28 @@ func _physics_process(delta: float) -> void:
 func is_boss_wave(number: int) -> bool:
 	return number % BOSS_INTERVAL == 0
 
+static func pressure(number: int) -> float:
+	return clampf(float(number - 1) / (FULL_PRESSURE_WAVE - 1), 0.0, 1.0)
+
+static func damage_scale(number: int) -> float:
+	return lerpf(0.70, 1.35, pressure(number))
+
+func wave_budget(number: int) -> int:
+	var budget = int((4 + number * 2) * damage_scale(number))
+	return budget / 2 if is_boss_wave(number) else budget
+
 func _begin_wave() -> void:
 	wave += 1
 	state = "fight"
-	var budget = int((4 + wave * 2) * TOUGHNESS[level])
 	var boss_kind = ""
 	if is_boss_wave(wave):
 		boss_kind = BOSS_ROSTER[(wave / BOSS_INTERVAL - 1) % BOSS_ROSTER.size()]
-		budget /= 2
 		game.hud.announce(game.dimensions.active.label(boss_kind, game.kinds[boss_kind].name), "", 2.0)
 		game.sfx.play("boss")
 	else:
 		game.hud.announce("Wave %d" % wave, "", 1.4)
 		game.sfx.play("wave")
-	queue = wave_roster(wave, budget)
+	queue = wave_roster(wave, wave_budget(wave))
 	if boss_kind != "":
 		queue.append(boss_kind)
 
@@ -88,10 +93,11 @@ func wave_roster(number: int, budget: int) -> Array[String]:
 
 func _spawn_enemy(kind: String, at: Vector3) -> Actor:
 	var enemy = game.spawn(kind, at, GameMatch.ENEMY_TEAM)
-	enemy.max_health *= (1.0 + wave * 0.06) * (TOUGHNESS[level] if enemy.is_boss() else 1.0)
+	var damage = damage_scale(wave)
+	enemy.max_health *= (1.0 + wave * 0.06) * (damage if enemy.is_boss() else 1.0)
 	enemy.health = enemy.max_health
-	enemy.damage_scale = TOUGHNESS[level]
-	enemy.aim_error = WOBBLE[level]
+	enemy.damage_scale = damage
+	enemy.aim_error = lerpf(9.0, 1.0, pressure(wave))
 	enemy.prefer_range = float(enemy.spec.get("range", 8.0))
 	hostiles += 1
 	if enemy.is_boss():

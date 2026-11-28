@@ -116,14 +116,16 @@ func check_piercing() -> void:
 
 func check_enemy_roster(game: GameMatch) -> void:
 	var director = game.director
-	director.level = 0
+	check(director.wave_budget(1) == 4 and is_equal_approx(Director.damage_scale(1), 0.70), "opening wave is not the gentle start")
+	check(director.wave_budget(8) > director.wave_budget(1) and Director.damage_scale(8) > Director.damage_scale(1), "mid-game pressure did not grow")
+	check(is_equal_approx(Director.damage_scale(30), 1.35) and director.wave_budget(31) > director.wave_budget(18), "late damage did not cap while wave budgets kept growing")
 	for kind in game.kinds:
 		var spec: Dictionary = game.kinds[kind]
 		if not spec.look.has("badge") or spec.get("boss", false):
 			continue
 		var first: int = spec.wave
 		check(not director.wave_roster(first - 1, 60).has(kind), kind + " spawned before its debut")
-		check(director.wave_roster(first, int((4 + first * 2) * 0.7)).has(kind), kind + " was missing on its debut")
+		check(director.wave_roster(first, director.wave_budget(first)).has(kind), kind + " was missing on its debut")
 	director.wave = 4
 	director._begin_wave()
 	check(director.queue.back() == "warden", "wave 5 did not open with The Warden")
@@ -137,7 +139,6 @@ func check_new_enemies() -> void:
 	var game = await start_combat_check([])
 	check_enemy_roster(game)
 	var director = game.director
-	director.level = 1
 	var splitter = director._spawn_enemy("splitter", Vector3(5, 0, -3))
 	splitter.die(game.player)
 	check(director.hostiles == 2 and game.actors.filter(func(actor): return actor.kind == "runner").size() == 2, "split runners were not counted in the wave")
@@ -174,7 +175,7 @@ func check_new_enemies() -> void:
 	var lobber = director._spawn_enemy("lobber", Vector3(4, 0, 0)) as Enemy
 	lobber.tactics._zone(Vector3.ZERO, 2.7, 17.0, 0.12)
 	await get_tree().create_timer(0.18).timeout
-	check(game.player.health <= hp - 17.0, "Lobber's marked area did not deal damage")
+	check(is_equal_approx(game.player.health, hp - 17.0 * lobber.damage_scale), "Lobber's marked area did not deal scaled damage")
 
 func check_enemy_reflection() -> void:
 	var game = await start_combat_check([])
@@ -270,10 +271,14 @@ func run() -> void:
 	await check_new_enemies()
 	await check_enemy_reflection()
 
-	# Verify that the normal survival entry starts and continues its waves.
-	main.start({"dimension": dimensions.packs[0].id})
+	# Start from the main menu and verify that waves advance.
+	main.show_menu()
+	await get_tree().process_frame
+	main.menu._choose(1)
+	main.menu.go.pressed.emit()
 	await get_tree().process_frame
 	game = main.game
+	check(dimensions.active == dimensions.packs[1], "Start did not use the selected dimension")
 	check(game.player.build.picks == 0 and game.souls == 0, "a new match inherited upgrades")
 	game.director.timer = 0.0
 	for i in 3:

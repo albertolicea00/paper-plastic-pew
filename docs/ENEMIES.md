@@ -1,6 +1,6 @@
 # Survival enemies
 
-Every run starts with Grunts. New regular enemy types appear on their debut wave and join the procedural roster afterward. The director spends each wave's budget on enemies of different costs. Difficulty adjusts the budget and damage. Enemy health grows with the wave. Reinforcements also count toward the 28-hostile limit, and a wave ends once its queue and living hostile count are both empty.
+Every run starts with Grunts. New regular enemy types appear on their debut wave and join the procedural roster afterward. The director spends each wave's budget on enemies of different costs. Wave 1 starts with four Grunts. Through wave 18, the damage multiplier rises from 0.70 to 1.35 and the spawn interval drops from 0.55 to 0.30 seconds. Regular enemy volleys become more accurate over the same span. Enemy health and wave budgets keep growing beyond that point. Boss waves spend half their regular enemy budget on supporting enemies. Reinforcements also count toward the 28-hostile limit, and a wave ends once its queue and living hostile count are both empty.
 
 ## Regular enemies
 

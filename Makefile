@@ -30,6 +30,7 @@ MACOS_DMG := builds/macos/paper-plastic-pew-v$(VERSION)-$(VERSION_CODE)-release.
 WINDOWS_EXE := builds/windows/paper-plastic-pew-v$(VERSION)-$(VERSION_CODE)-release.exe
 DIMENSION ?= anime
 CAPTURE_NAME ?= $(DIMENSION)
+CAPTURE_MENU ?= 0
 CAPTURE_ARGS ?=
 VIEW ?= top
 
@@ -43,7 +44,7 @@ help:
 	  'make touch            Run with touch controls visible' \
 	  'make shift            Preview dimension shifts in endless survival' \
 	  'make check            Run the headless gameplay checks' \
-	  'make capture          Save builds/captures/$$DIMENSION.png (DIMENSION=anime)' \
+	  'make capture          Save builds/captures/$$DIMENSION.png (CAPTURE_MENU=1 for the menu)' \
 	  'make captures         Capture every dimension' \
 	  'make android          Export builds/android/paper-plastic-pew-v<version>-<code>-debug.apk' \
 	  'make android-release  Export the matching -release.apk signed with keys/release.properties' \
@@ -74,7 +75,8 @@ check:
 capture:
 	mkdir -p builds/captures
 	"$(GODOT_BIN)" --path "$(PROJECT)" --resolution 1280x720 -- --capture="$(CURDIR)/builds/captures/$(CAPTURE_NAME).png" \
-	  --dimension=$(DIMENSION) --play --view=$(VIEW) --mute --capture-after=7 $(CAPTURE_ARGS)
+	  $(if $(filter 1,$(CAPTURE_MENU)),--menu-pick=$(DIMENSION),--dimension=$(DIMENSION) --play --view=$(VIEW)) \
+	  --mute --capture-after=7 $(CAPTURE_ARGS)
 
 captures:
 	for folder in $(PROJECT)/dimensions/*/; do $(MAKE) capture DIMENSION=$$(basename $$folder); done

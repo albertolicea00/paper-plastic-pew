@@ -58,7 +58,7 @@ Built around a modular **Dimension Pack** architecture so new styles can be adde
 
 ## Core Gameplay
 
-Pick a dimension and difficulty, then survive as many waves as you can in a generated, unbounded map. Every fifth wave brings a boss, alternating **The Warden** and **The Foldsmith**. The [enemy roster](docs/ENEMIES.md) lists when each enemy appears and how to counter it.
+Pick a dimension and survive as many waves as you can in a generated, unbounded map. Early waves give you room to learn. As you advance, enemies get tougher, arrive faster, and hit harder. Every fifth wave brings a boss, alternating **The Warden** and **The Foldsmith**. The [enemy roster](docs/ENEMIES.md) lists when each enemy appears and how to counter it.
 
 Defeated enemies drop souls. Regular enemies drop 1 to 3, and bosses drop 8. Collect enough souls to pause the fight and draft a card. A run can combine 20 picks, 3 families, and 2 fusions. See the [Arsenal guide](docs/ARSENAL.md) for the complete card list, ranks, prerequisites, and example builds.
 

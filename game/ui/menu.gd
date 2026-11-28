@@ -4,21 +4,20 @@ extends Control
 ## object per dimension pack; picking one lifts it and themes the whole menu
 ## with that pack. Contract with core/main.gd: setup(main) is called before
 ## the node enters the tree, and start_requested carries a match config:
-## {dimension: <pack id>, difficulty: 0..2}
+## {dimension: <pack id>}
 ## Developer arguments: --menu-pick=<pack id>
 ##   --menu-objects=<kind,kind,...> (force desk objects by pack order)
 ##   --menu-start (press Start after a moment, for automated checks)
 
 signal start_requested(config: Dictionary)
 
-const LEVELS = ["Easy", "Normal", "Hard"]
 const SIDE = 404.0
+const SIDE_PADDING = 14.0
 const EDGE = 16.0
 
 var main: Node
 var packs: Array = []
 var pick = 0
-var level = 1
 var desk: MenuDesk
 var title: Label
 var card: PanelContainer
@@ -28,10 +27,9 @@ var card_tagline: Label
 var prev: Button
 var next: Button
 var side: PanelContainer
+var side_content: VBoxContainer
 var survival_title: Label
 var best_score: Label
-var level_buttons: Array[Button] = []
-var level_label: Label
 var info_buttons: Array[Button] = []
 var go: Button
 var quit: Button
@@ -95,35 +93,21 @@ func _build_side() -> void:
 	var scroll = ScrollContainer.new()
 	scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
 	side.add_child(scroll)
-	var column = VBoxContainer.new()
-	column.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	column.add_theme_constant_override("separation", 6)
-	scroll.add_child(column)
-	survival_title = _label(column, HORIZONTAL_ALIGNMENT_LEFT)
+	side_content = VBoxContainer.new()
+	side_content.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	side_content.add_theme_constant_override("separation", 6)
+	scroll.add_child(side_content)
+	survival_title = _label(side_content, HORIZONTAL_ALIGNMENT_LEFT)
 	survival_title.custom_minimum_size.y = 38
-	best_score = _label(column, HORIZONTAL_ALIGNMENT_LEFT)
+	best_score = _label(side_content, HORIZONTAL_ALIGNMENT_LEFT)
 	best_score.custom_minimum_size.y = 28
-	var levels = _row(column)
-	level_label = _label(levels, HORIZONTAL_ALIGNMENT_LEFT)
-	level_label.custom_minimum_size = Vector2(92, 0)
-	for i in LEVELS.size():
-		var button = _button(LEVELS[i], func(): level = i)
-		button.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-		# Rows keep left/right for themselves, see _input.
-		button.set_meta("row", true)
-		levels.add_child(button)
-		level_buttons.append(button)
-	var gap = Control.new()
-	gap.size_flags_vertical = Control.SIZE_EXPAND_FILL
-	gap.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	column.add_child(gap)
 	go = _button("", _start)
 	go.custom_minimum_size = Vector2(0, 64)
-	column.add_child(go)
+	side_content.add_child(go)
 	var settings = _button("Settings", _open_settings)
 	settings.custom_minimum_size = Vector2(0, 50)
-	column.add_child(settings)
-	var info = _row(column)
+	side_content.add_child(settings)
+	var info = _row(side_content)
 	var controls = _button("Controls", func(): _info("controls"))
 	var credits = _button("Credits", func(): _info("credits"))
 	for button in [controls, credits]:
@@ -132,7 +116,7 @@ func _build_side() -> void:
 	info_buttons = [controls, credits, settings]
 	quit = _button("Quit", func(): get_tree().quit())
 	quit.visible = not (OS.has_feature("mobile") or OS.has_feature("web"))
-	column.add_child(quit)
+	side_content.add_child(quit)
 
 # Credits / Controls overlay, themed by the picked dimension.
 func _info(which: String) -> void:
@@ -184,14 +168,11 @@ func _choose(index: int) -> void:
 	_layout()
 
 func _start() -> void:
-	start_requested.emit({"dimension": _pack().id, "difficulty": level})
+	start_requested.emit({"dimension": _pack().id})
 
 func _input(event: InputEvent) -> void:
 	var by = 0
 	if event.is_action_pressed("ui_left", true) or event.is_action_pressed("ui_right", true):
-		var focused = get_viewport().gui_get_focus_owner()
-		if focused != null and focused.has_meta("row"):
-			return
 		by = -1 if event.is_action_pressed("ui_left", true) else 1
 	elif event is InputEventJoypadButton and event.pressed:
 		by = -1 if event.button_index == JOY_BUTTON_LEFT_SHOULDER else 1 if event.button_index == JOY_BUTTON_RIGHT_SHOULDER else 0
@@ -277,7 +258,7 @@ func _refresh() -> void:
 	var accent = pack.color("ui_accent")
 	desk.select(pick)
 	var panel = _box(Color(pack.color("ui_bg"), 0.94))
-	panel.set_content_margin_all(14)
+	panel.set_content_margin_all(SIDE_PADDING)
 	side.add_theme_stylebox_override("panel", panel)
 	var plate = _box(Color(pack.color("ui_bg"), 0.94))
 	plate.content_margin_left = 18
@@ -289,10 +270,6 @@ func _refresh() -> void:
 	var score: int = main.best.get("endless_survival", 0)
 	best_score.visible = score > 0
 	_write(best_score, "Best score %d" % score, 18, accent)
-	_write(level_label, "Difficulty", 16, fg, 92.0)
-	for i in LEVELS.size():
-		_skin(level_buttons[i], i == level, 18)
-		level_buttons[i].text = _case(LEVELS[i])
 	for button in info_buttons:
 		_skin(button, false, 20)
 		button.text = _case(button.text)
@@ -317,7 +294,8 @@ func _layout() -> void:
 	var bottom = size.y - inset[3] - EDGE
 	var wide = minf(SIDE, size.x * 0.44)
 	side.position = Vector2(right - wide, top)
-	side.size = Vector2(wide, bottom - top)
+	var panel_height = side_content.get_combined_minimum_size().y + SIDE_PADDING * 2.0
+	side.size = Vector2(wide, minf(panel_height, bottom - top))
 	var open = Rect2(left, top, right - wide - EDGE - left, bottom - top)
 	# Title, top left of the open area.
 	_write(title, "Paper, Plastic, Pew!", 52, pack.color("ui_accent"), open.size.x - 24.0, 12)

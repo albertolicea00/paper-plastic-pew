@@ -1,7 +1,7 @@
 class_name GameMatch
 extends Node3D
 ## One play session: arena, actors, camera and the systems around them.
-## config: {dimension, difficulty, touch, autopilot, shift}
+## config: {dimension, touch, autopilot, shift}
 
 const PLAYER_TEAM = 1
 const ENEMY_TEAM = 2

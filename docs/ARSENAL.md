@@ -1,6 +1,6 @@
 # Arsenal and run progression
 
-Each run starts with the blaster. Its base shot deals 12 damage at 5 shots per second, travels at 30 m/s, and has a range of 30 m. The player chooses a dimension and difficulty at the start of the run. Card ranks, companions, status effects, and remaining soul progress reset on restart.
+Each run starts with the blaster. Its base shot deals 12 damage at 5 shots per second, travels at 30 m/s, and has a range of 30 m. The player chooses a dimension at the start of the run. Card ranks, companions, status effects, and remaining soul progress reset on restart.
 
 ## Soul drafts and limits
 
