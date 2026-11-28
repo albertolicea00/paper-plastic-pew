@@ -43,7 +43,10 @@ func rebuild() -> void:
 	parts.clear()
 	rest.clear()
 	_flash = 0.0
-	Dimensions.hub.active.builder.character(self, look, kind)
+	var builder = Dimensions.hub.active.builder
+	builder.character(self, look, kind)
+	if look.has("badge"):
+		EnemyBadges.dress(self, look.badge, builder)
 	# Rest poses are read after the builder returns, so it may adjust parts.
 	for part in parts:
 		rest[part] = parts[part].transform

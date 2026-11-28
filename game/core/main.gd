@@ -49,9 +49,11 @@ func _ready() -> void:
 		add_child(Smoke.new())
 	elif options.has("play") or options.has("shift"):
 		start({"dimension": options.get("dimension", dimensions.active.id), "shift": options.has("shift"),
-			"autopilot": options.has("autopilot") or (options.has("capture") and not options.has("capture-upgrades"))})
+			"autopilot": options.has("autopilot") or (options.has("capture") and not options.has("capture-upgrades") and not options.has("capture-enemies"))})
 		if options.has("capture") and options.has("capture-upgrades"):
 			_preview_upgrade_cards()
+		if options.has("capture") and options.has("capture-enemies"):
+			_preview_enemies(options["capture-enemies"])
 	else:
 		show_menu()
 	if options.has("capture"):
@@ -131,6 +133,31 @@ func _preview_upgrade_cards() -> void:
 	await get_tree().create_timer(2.8).timeout
 	if is_instance_valid(preview) and preview == game:
 		preview.drop(preview.player.position, "soul", preview.soul_target)
+
+func _preview_enemies(group: String) -> void:
+	game.director.timer = 300.0
+	if group == "attacks":
+		game.spawn("needle_eye", Vector3(7, 0, -6), GameMatch.ENEMY_TEAM)
+		game.spawn("pouncer", Vector3(-6, 0, -4), GameMatch.ENEMY_TEAM)
+		game.spawn("lobber", Vector3(-3, 0, -8), GameMatch.ENEMY_TEAM)
+		game.spawn("fusebug", Vector3(0, 0, 5), GameMatch.ENEMY_TEAM)
+		return
+	var lineup = ["pouncer", "fusebug", "lobber", "bulwark", "needle_eye"] if group == "early" else ["mender", "splitter", "siphon", "ricochet", "foldsmith"]
+	game._suspend_fight(true)
+	game.hud.hide()
+	game.player.hide()
+	for i in lineup.size():
+		var at = Vector3((i - 1) * 6.0, 0, -4.8) if i < 3 else Vector3((i - 3.5) * 7.5, 0, 3.4)
+		var enemy = game.spawn(lineup[i], at, GameMatch.ENEMY_TEAM)
+		enemy.rotation.y = PI * 0.78
+		var title = Label3D.new()
+		title.text = enemy.display_name()
+		title.font = dimensions.active.font
+		title.font_size = 46
+		title.pixel_size = 0.009
+		title.billboard = BaseMaterial3D.BILLBOARD_ENABLED
+		title.position = at + Vector3.UP * (enemy.rig.base_scale * 2.1 + 0.5)
+		game.add_child(title)
 
 func _capture() -> void:
 	await get_tree().create_timer(float(options.get("capture-after", "4"))).timeout
