@@ -127,9 +127,10 @@ func _preview_upgrade_cards() -> void:
 		for family in ["frost", "bird", "kunai"]:
 			for i in 2:
 				preview.player.apply_upgrade(family)
+		preview.soul_target += preview.player.build.picks * GameMatch.SOUL_TARGET_STEP
 	await get_tree().create_timer(2.8).timeout
 	if is_instance_valid(preview) and preview == game:
-		preview.drop(preview.player.position, "soul", GameMatch.FIRST_SOUL_TARGET)
+		preview.drop(preview.player.position, "soul", preview.soul_target)
 
 func _capture() -> void:
 	await get_tree().create_timer(float(options.get("capture-after", "4"))).timeout

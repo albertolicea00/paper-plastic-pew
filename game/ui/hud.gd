@@ -80,9 +80,10 @@ func show_upgrades(cards: Array) -> void:
 	row.add_theme_constant_override("separation", 14)
 	column.add_child(row)
 	var buttons: Array[Button] = []
+	var card_width = minf(300, available_width - 64) if compact else 232.0
 	for id in cards:
 		var button = Button.new()
-		button.custom_minimum_size = Vector2(minf(300, available_width - 64) if compact else 232, 96 if compact else 154)
+		button.custom_minimum_size = Vector2(card_width, 112 if compact else 154)
 		button.mouse_default_cursor_shape = Control.CURSOR_POINTING_HAND
 		var fill = pack.color("ui_bg").lightened(0.08)
 		button.add_theme_stylebox_override("normal", _box(pack, fill))
@@ -103,8 +104,8 @@ func show_upgrades(cards: Array) -> void:
 		content.add_theme_constant_override("separation", 5)
 		button.add_child(content)
 		content.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
-		content.offset_left = 12
-		content.offset_right = -12
+		content.offset_left = 16
+		content.offset_right = -16
 		var card: Dictionary = RunBuild.CARDS[id]
 		var caption = "Rank %d / %d" % [build.rank(id) + 1, build.cap(id)]
 		if card.has("requires"):
@@ -112,8 +113,8 @@ func show_upgrades(cards: Array) -> void:
 			caption = "Fusion · " + " + ".join(source)
 		elif card.has("family"):
 			caption = "%s   ·   %s" % [card.family, caption]
-		_upgrade_label(content, caption, 15, pack.color("ui_accent"))
-		_upgrade_label(content, card.name, 24, pack.color("ui_fg"))
+		_upgrade_label(content, caption, 15, pack.color("ui_accent"), card_width - 32.0)
+		_upgrade_label(content, card.name, 24, pack.color("ui_fg"), card_width - 32.0)
 		var detail = _upgrade_label(content, build.preview(id), 16, pack.color("ui_fg"))
 		detail.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 
@@ -134,12 +135,15 @@ func hide_upgrades() -> void:
 		upgrade_overlay.queue_free()
 		upgrade_overlay = null
 
-func _upgrade_label(parent: Control, text: String, text_size: int, color: Color) -> Label:
+func _upgrade_label(parent: Control, text: String, text_size: int, color: Color, width: float = 0.0) -> Label:
 	var label = Label.new()
 	label.text = _case(text)
 	label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	label.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	label.add_theme_font_override("font", _font())
+	var font = _font()
+	while width > 0.0 and text_size > 10 and font.get_string_size(label.text, HORIZONTAL_ALIGNMENT_CENTER, -1, text_size).x > width:
+		text_size -= 1
+	label.add_theme_font_override("font", font)
 	label.add_theme_font_size_override("font_size", text_size)
 	label.add_theme_color_override("font_color", color)
 	parent.add_child(label)
