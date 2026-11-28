@@ -194,6 +194,52 @@ func check_enemy_reflection() -> void:
 	var shots = game.projectiles.shots.filter(func(shot): return shot.shooter == shooter)
 	check(shots.size() == 1 and shots[0].heading.x > 0.9 and shots[0].bounces == 0, "bank shot did not reflect once")
 
+func check_shift_offer() -> void:
+	var menu: MainMenu = main.menu
+	menu.recent_steps.append(Time.get_ticks_msec() - MainMenu.SHIFT_WINDOW_MS * 2)
+	var scroll = InputEventMouseButton.new()
+	scroll.button_index = MOUSE_BUTTON_WHEEL_DOWN
+	scroll.position = menu.desk_area.get_center()
+	scroll.pressed = true
+	for i in MainMenu.SHIFT_STEPS - 1:
+		get_viewport().push_input(scroll, true)
+	check(menu.shift_offer == null, "an expired step counted toward the shift offer")
+	get_viewport().push_input(scroll, true)
+	check(is_instance_valid(menu.shift_offer), "fast scrolling did not open the shift offer")
+	if not is_instance_valid(menu.shift_offer):
+		return
+	var pick = menu.pick
+	menu._step(1)
+	check(menu.pick == pick, "the desk responded through the shift offer")
+
+	var back = InputEventAction.new()
+	back.action = "ui_cancel"
+	back.pressed = true
+	get_viewport().push_input(back, true)
+	check(menu.shift_offer == null and get_viewport().gui_get_focus_owner() == menu.go, "dismissing the shift offer did not restore menu focus")
+	for i in MainMenu.SHIFT_STEPS:
+		menu._step(1)
+	check(menu.shift_offer == null, "the shift offer ignored its dismissal cooldown")
+	menu.shift_offer_after = 0
+	for i in MainMenu.SHIFT_STEPS:
+		menu._step(1)
+
+	var start = get_viewport().gui_get_focus_owner() as Button
+	if menu.shift_offer == null or start == null or start.text != "Play Multiverse Shift":
+		check(false, "the shift offer did not focus its mode button")
+		return
+	var chosen = menu._pack()
+	start.pressed.emit()
+	await get_tree().process_frame
+	var game: GameMatch = main.game
+	check(game.shifting and game.dimensions.active == chosen, "the shift offer did not start the selected dimension in shift mode")
+	var player = game.player
+	var arena = game.arena
+	game.director.shift_timer = 0.0
+	await get_tree().physics_frame
+	await get_tree().physics_frame
+	check(game.dimensions.active != chosen and game.player == player and game.arena == arena, "shift mode did not change dimensions mid-run")
+
 func run() -> void:
 	var dimensions: Dimensions = main.dimensions
 	check(dimensions.packs.size() >= 3, "expected at least three dimension packs")
@@ -284,7 +330,7 @@ func run() -> void:
 	main.menu.go.pressed.emit()
 	await get_tree().process_frame
 	game = main.game
-	check(dimensions.active == pack, "Start did not use the selected dimension")
+	check(dimensions.active == pack and not game.shifting, "Start did not use ordinary survival in the selected dimension")
 	check(game.player.build.picks == 0 and game.souls == 0, "a new match inherited upgrades")
 	game.director.timer = 0.0
 	for i in 3:
@@ -305,8 +351,9 @@ func run() -> void:
 	main.show_menu()
 	await get_tree().process_frame
 	check(is_instance_valid(main.menu), "menu did not open")
+	await check_shift_offer()
 	if failures.is_empty():
-		print("SMOKE PASS: %d dimensions, endless survival, soul pickups, upgrades and enemy tactics" % dimensions.packs.size())
+		print("SMOKE PASS: %d dimensions, endless survival, soul pickups, upgrades, enemy tactics and the shift offer" % dimensions.packs.size())
 	main.sfx.stop_all()
 	await get_tree().create_timer(0.2).timeout
 	get_tree().quit(0 if failures.is_empty() else 1)

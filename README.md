@@ -62,6 +62,8 @@ Pick a dimension and survive as many waves as you can in a generated, unbounded 
 
 Defeated enemies drop souls. Regular enemies drop 1 to 3, and bosses drop 8. Collect enough souls to pause the fight and draft a card. A run can combine 20 picks, 3 families, and 2 fusions. See the [Arsenal guide](docs/ARSENAL.md) for the complete card list, ranks, prerequisites, and example builds.
 
+Scroll or switch rapidly between dimension objects on the workbench to discover **Multiverse Shift**. In that mode, dimensions change automatically while you fight.
+
 ## Platforms & Language
 
 - **Platforms:** Android, iOS, and PC/Desktop

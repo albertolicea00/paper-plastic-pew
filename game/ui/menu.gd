@@ -4,14 +4,18 @@ extends Control
 ## object per dimension pack; picking one lifts it and themes the whole menu
 ## with that pack. Contract with core/main.gd: setup(main) is called before
 ## the node enters the tree, and start_requested carries a match config:
-## {dimension: <pack id>}
+## {dimension: <pack id>, shift: bool}
 ## Developer arguments: --menu-pick=<pack id>
 ##   --menu-objects=<kind,kind,...> (force desk objects by pack order)
 ##   --menu-start (press Start after a moment, for automated checks)
+##   --menu-shift-offer (preview the rapid-browsing prompt in a capture)
 
 signal start_requested(config: Dictionary)
 
 const EDGE = 16.0
+const SHIFT_STEPS = 6
+const SHIFT_WINDOW_MS = 1600
+const SHIFT_COOLDOWN_MS = 6000
 
 var main: Node
 var packs: Array = []
@@ -31,6 +35,10 @@ var controls: Button
 var settings: Button
 var credits: Button
 var quit: Button
+var active_screen: Control
+var shift_offer: ColorRect
+var recent_steps: Array[int] = []
+var shift_offer_after = 0
 
 func setup(owner_main: Node) -> void:
 	main = owner_main
@@ -58,13 +66,13 @@ func _ready() -> void:
 	if options.has("menu-start"):
 		get_tree().create_timer(0.6).timeout.connect(_start)
 	if options.has("menu-info"):
-		var screen = InfoScreen.new()
-		add_child(screen)
-		screen.open(_pack(), options.get("menu-info", "controls"), func(): go.grab_focus())
+		_info(options.get("menu-info", "controls"))
 		if options.has("menu-device"):
-			screen.call_deferred("_switch", options.get("menu-device", "keyboard"))
+			active_screen.call_deferred("_switch", options.get("menu-device", "keyboard"))
 	if options.has("menu-settings"):
 		_open_settings()
+	if options.has("capture") and options.has("menu-shift-offer"):
+		_preview_shift_offer.call_deferred()
 
 func _build_actions() -> void:
 	top_actions = _row(self)
@@ -106,13 +114,19 @@ func _build_actions() -> void:
 # Credits / Controls overlay, themed by the picked dimension.
 func _info(which: String) -> void:
 	var screen = InfoScreen.new()
+	active_screen = screen
 	add_child(screen)
-	screen.open(_pack(), which, func(): go.grab_focus())
+	screen.open(_pack(), which, _restore_menu_focus)
 
 func _open_settings() -> void:
 	var screen = SettingsScreen.new()
+	active_screen = screen
 	add_child(screen)
-	screen.open(main, _pack(), func(): go.grab_focus())
+	screen.open(main, _pack(), _restore_menu_focus)
+
+func _restore_menu_focus() -> void:
+	active_screen = null
+	go.grab_focus()
 
 func _row(parent: Control) -> HBoxContainer:
 	var row = HBoxContainer.new()
@@ -145,16 +159,91 @@ func _step(by: int) -> void:
 	_choose(posmod(pick + by, packs.size()))
 
 func _choose(index: int) -> void:
-	if index == pick:
+	if index == pick or is_instance_valid(active_screen):
 		return
 	pick = index
 	main.sfx.play("swap")
 	_refresh()
 
-func _start() -> void:
-	start_requested.emit({"dimension": _pack().id})
+	_record_dimension_change(Time.get_ticks_msec())
+
+func _record_dimension_change(now: int) -> void:
+	if now < shift_offer_after:
+		return
+	while not recent_steps.is_empty() and recent_steps.front() < now - SHIFT_WINDOW_MS:
+		recent_steps.pop_front()
+	recent_steps.append(now)
+	if recent_steps.size() == SHIFT_STEPS:
+		recent_steps.clear()
+		_show_shift_offer()
+
+func _show_shift_offer() -> void:
+	var pack = _pack()
+	shift_offer = ColorRect.new()
+	shift_offer.color = Color(pack.color("ink"), 0.80)
+	active_screen = shift_offer
+	add_child(shift_offer)
+	shift_offer.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	var centre = CenterContainer.new()
+	shift_offer.add_child(centre)
+	centre.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	var panel = PanelContainer.new()
+	var frame = _box(pack.color("ui_bg"))
+	frame.border_color = pack.color("ui_accent")
+	frame.set_content_margin_all(24)
+	panel.add_theme_stylebox_override("panel", frame)
+	panel.custom_minimum_size.x = minf(size.x - 2.0 * EDGE, 570.0)
+	centre.add_child(panel)
+	var content = VBoxContainer.new()
+	content.add_theme_constant_override("separation", 16)
+	panel.add_child(content)
+
+	var heading = _label(content)
+	_write(heading, "Careful! Space-time has corners.", 32, pack.color("ui_accent"), panel.custom_minimum_size.x - 48.0, 0, true)
+	heading.custom_minimum_size.y = 46.0
+	var detail = _label(content)
+	detail.clip_text = false
+	detail.text_overrun_behavior = TextServer.OVERRUN_NO_TRIMMING
+	detail.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	_write(detail, "You moved so fast you nearly folded reality in half. In Multiverse Shift, dimensions change while you fight.", 19, pack.color("ui_fg"), 0.0, 0, true)
+	var play_shift = _button("Play Multiverse Shift", func(): _start(true))
+	play_shift.custom_minimum_size.y = 58.0
+	_skin(play_shift, true, 24)
+	content.add_child(play_shift)
+	var dismiss = _button("Keep browsing", _dismiss_shift_offer)
+	_skin(dismiss, false, 18)
+	content.add_child(dismiss)
+	for pair in [[play_shift, dismiss], [dismiss, play_shift]]:
+		var button: Button = pair[0]
+		var other = button.get_path_to(pair[1])
+		button.focus_next = other
+		button.focus_previous = other
+		button.focus_neighbor_top = other
+		button.focus_neighbor_bottom = other
+		button.focus_neighbor_left = other
+		button.focus_neighbor_right = other
+	play_shift.grab_focus()
+
+func _dismiss_shift_offer() -> void:
+	shift_offer.hide()
+	shift_offer.queue_free()
+	shift_offer = null
+	shift_offer_after = Time.get_ticks_msec() + SHIFT_COOLDOWN_MS
+	_restore_menu_focus()
+
+func _preview_shift_offer() -> void:
+	for i in SHIFT_STEPS:
+		_step(1)
+
+func _start(shift: bool = false) -> void:
+	start_requested.emit({"dimension": _pack().id, "shift": shift})
 
 func _input(event: InputEvent) -> void:
+	if is_instance_valid(active_screen):
+		if active_screen == shift_offer and event.is_action_pressed("ui_cancel"):
+			_dismiss_shift_offer()
+			get_viewport().set_input_as_handled()
+		return
 	var by = 0
 	if event.is_action_pressed("ui_left", true) or event.is_action_pressed("ui_right", true):
 		var focused = get_viewport().gui_get_focus_owner()
@@ -171,14 +260,25 @@ func _input(event: InputEvent) -> void:
 
 # Clicks and taps that no button took land here: pick the object under them.
 func _gui_input(event: InputEvent) -> void:
+	if is_instance_valid(active_screen):
+		return
 	if event is InputEventMouseMotion:
 		desk.hovered = desk.pick(event.position)
 		mouse_default_cursor_shape = Control.CURSOR_POINTING_HAND if desk.hovered >= 0 else Control.CURSOR_ARROW
-	elif event is InputEventMouseButton and event.pressed and event.button_index == MOUSE_BUTTON_LEFT:
-		var hit = desk.pick(event.position)
-		if hit >= 0:
-			_choose(hit)
-			accept_event()
+	elif event is InputEventMouseButton and event.pressed:
+		if event.button_index == MOUSE_BUTTON_LEFT:
+			var hit = desk.pick(event.position)
+			if hit >= 0:
+				_choose(hit)
+				accept_event()
+		elif desk_area.has_point(event.position):
+			match event.button_index:
+				MOUSE_BUTTON_WHEEL_UP, MOUSE_BUTTON_WHEEL_LEFT:
+					_step(-1)
+					accept_event()
+				MOUSE_BUTTON_WHEEL_DOWN, MOUSE_BUTTON_WHEEL_RIGHT:
+					_step(1)
+					accept_event()
 
 func _font() -> Font:
 	return _pack().font if _pack().font != null else get_theme_default_font()
