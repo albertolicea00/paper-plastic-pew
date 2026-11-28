@@ -12,6 +12,8 @@ game/
     player.gd enemy.gd twin-stick player; AI and statuses for enemies and bosses
     run_build.gd       upgrade catalog, draft eligibility and run limits
     arsenal.gd         player-owned elemental effects, companions and fusions
+    enemy_tactics.gd   special enemy behavior and attack timing
+    threat_zone.gd     warning markers and delayed area damage
     projectiles.gd     every bullet, swept on the CPU, two MultiMesh draws
     arena.gd           streams a procedural arena around the player
     twin_input.gd      mouse + keyboard, gamepad and touch as one twin stick

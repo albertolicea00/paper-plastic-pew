@@ -4,7 +4,7 @@ Each run starts with the blaster. Its base shot deals 12 damage at 5 shots per s
 
 ## Soul drafts and limits
 
-Standard enemies drop a soul worth 1. Tanks drop a larger soul worth 3, and The Warden drops one worth 8. A soul lasts 30 seconds of combat. Damage from a burn, arc, familiar, blade, or fusion credits the kill to the player.
+Regular enemies drop souls worth 1 to 3. Boss souls are worth 8. A defeated Siphon also returns any souls it stole. The [enemy roster](ENEMIES.md) lists each reward. A soul lasts 30 seconds of combat. Damage from a burn, arc, familiar, blade, or fusion credits the kill to the player.
 
 The first pick costs 4 souls. Each subsequent pick costs 3 more than the previous one. The twentieth costs 61, and a full build takes 650 souls. Extra souls carry over. If the balance covers another pick, the next draft opens before combat resumes.
 
