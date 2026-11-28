@@ -8,6 +8,7 @@ extends Control
 const RADIUS = 80.0
 const FIRE_AT = 0.3
 const LOCK_DIST = 80.0
+var hud: Hud
 var move = Vector2.ZERO
 var aim = Vector2.ZERO
 # Unnormalised right stick, for views that turn with it instead of pointing.
@@ -45,13 +46,11 @@ func layout() -> void:
 	var inset = safe_insets(self)
 	var left = inset[0]
 	var right = size.x - inset[2]
-	var top = inset[1]
 	var bottom = size.y - inset[3]
 	fire_button = [Vector2(right - 210, bottom - 330), 36.0, "FIRE"]
 	buttons = {
 		"dash": [Vector2(right - 90, bottom - 290), 44.0, "DASH"],
-		"view": [Vector2(left + 150, bottom - 310), 30.0, "VIEW"],
-		"pause": [Vector2(right - 46, top + 46), 28.0, "II"] }
+		"view": [Vector2(left + 150, bottom - 310), 30.0, "VIEW"] }
 
 func rest(side: int) -> Vector2:
 	var inset = safe_insets(self)
@@ -63,6 +62,9 @@ func _input(event: InputEvent) -> void:
 	if event is InputEventScreenTouch:
 		layout()
 		if event.pressed:
+			if hud != null and hud.handle_touch_press(event.position):
+				get_viewport().set_input_as_handled()
+				return
 			_press(event)
 		else:
 			if event.index == fire_finger:

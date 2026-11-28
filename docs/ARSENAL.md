@@ -14,6 +14,8 @@ The first pick costs 4 souls. Each subsequent pick costs 3 more than the previou
 - **Up to 3 cards per draft.** The opening draft always contains Bigger Shots, Rapid Fire, and Spread Shot. Subsequent drafts reserve a slot for an eligible fusion and one for an eligible family card when available. Remaining slots are drawn from the eligible pool. Cards are unique within a draft. A capped card, a family without an open slot, or a fusion with unmet requirements stays out of the pool.
 - **One choice at a time.** The draft freezes waves, actors, projectiles, companions, and status timers. Use a click, tap, or keyboard or controller focus to select a card.
 
+The HUD lists acquired abilities with their current levels under the soul counter. Open **Abilities** with a click or tap, **B** on keyboard, or **Y / Triangle** on a controller. The fight pauses while you read the current effects and ranks.
+
 ## Core cards
 
 Core cards use the pick budget and have no family requirement. Values below are the totals at each rank unless a description says otherwise.

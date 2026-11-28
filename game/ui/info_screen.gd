@@ -153,7 +153,7 @@ func _draw_keyboard(c: Control, r: Rect2) -> void:
 	_caption(c, left + Vector2((k.x + gap) * 1.5, -22), "MOVE", pack.color("ui_accent"))
 	# Action keys row.
 	var row = left + Vector2(0, (k.y + gap) * 2 + 34)
-	var keys = [["SPACE", "DASH", 92.0], ["V", "VIEW", k.x], ["ESC", "PAUSE", 72.0]]
+	var keys = [["SPACE", "DASH", 92.0], ["V", "VIEW", k.x], ["ESC", "PAUSE", 72.0], ["B", "ABILITIES", k.x]]
 	var x = row.x
 	for key in keys:
 		_cap(c, Vector2(x, row.y), Vector2(key[2], k.y), key[0], key[1])
@@ -186,8 +186,10 @@ func _draw_mouse(c: Control, at: Vector2, side: Vector2) -> void:
 const GLYPHS = "res://assets/ui/controllers/glyphs/"
 const STICK = preload(GLYPHS + "stick.png")
 const XA = preload(GLYPHS + "xbox_a.png")
+const XY = preload(GLYPHS + "xbox_y.png")
 const XLB = preload(GLYPHS + "xbox_lb.png")
 const PCROSS = preload(GLYPHS + "ps_cross.png")
+const PTRIANGLE = preload(GLYPHS + "ps_triangle.png")
 const PL1 = preload(GLYPHS + "ps_l1.png")
 
 # A button-by-button map: no controller drawing, just each input and its action.
@@ -199,6 +201,7 @@ func _draw_gamepad(c: Control, r: Rect2) -> void:
 		["Aim & fire", [STICK], [STICK], "Right"],
 		["Dash", [XA, XLB], [PCROSS, PL1], ""],
 		["Pause", [], [], "Start"],
+		["Abilities", [XY], [PTRIANGLE], ""],
 		["Change view", [], [], "Back / Share"]]
 	var fg = pack.color("ui_fg")
 	var left = r.position.x + 40.0

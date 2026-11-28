@@ -194,6 +194,33 @@ func check_enemy_reflection() -> void:
 	var shots = game.projectiles.shots.filter(func(shot): return shot.shooter == shooter)
 	check(shots.size() == 1 and shots[0].heading.x > 0.9 and shots[0].bounces == 0, "bank shot did not reflect once")
 
+func check_abilities_hud() -> void:
+	var game = await start_combat_check(["size", "size", "spread"])
+	await get_tree().process_frame
+	await get_tree().process_frame
+	var hud = game.hud
+	var labels = hud.abilities_summary.find_children("*", "Label", true, false)
+	check(labels.any(func(label): return label.text.contains("LV. 2") or label.text.contains("Lv. 2")), "the HUD omitted the acquired ability level")
+	var tap = InputEventScreenTouch.new()
+	tap.position = hud.abilities_button.get_global_rect().get_center()
+	tap.pressed = true
+	get_viewport().push_input(tap, true)
+	check(game.inspecting_abilities and not game.playing and is_instance_valid(hud.abilities_overlay), "tapping Abilities did not pause the fight")
+	if not is_instance_valid(hud.abilities_overlay):
+		return
+	var rows = hud.abilities_overlay.find_children("*", "Label", true, false)
+	check(rows.any(func(label): return label.text.to_upper() == "RANK 2 / 4"), "the ability details omitted the active rank")
+	check(rows.any(func(label): return label.text.to_upper() == "70% WIDER SHOTS"), "the ability details showed the next rank instead of the active effect")
+	var timer = game.director.timer
+	await get_tree().physics_frame
+	await get_tree().physics_frame
+	check(game.director.timer == timer, "the wave advanced while viewing abilities")
+	var back = get_viewport().gui_get_focus_owner() as Button
+	if back != null:
+		back.pressed.emit()
+	check(game.playing and not game.inspecting_abilities, "closing Abilities did not resume the fight")
+	check(hud.handle_touch_press(hud.pause_button.get_global_rect().get_center()) and game.paused and not game.inspecting_abilities, "the relocated Pause button did not open the pause menu")
+
 func check_shift_offer() -> void:
 	var menu: MainMenu = main.menu
 	menu.recent_steps.append(Time.get_ticks_msec() - MainMenu.SHIFT_WINDOW_MS * 2)
@@ -205,6 +232,7 @@ func check_shift_offer() -> void:
 		get_viewport().push_input(scroll, true)
 	check(menu.shift_offer == null, "an expired step counted toward the shift offer")
 	get_viewport().push_input(scroll, true)
+	var next_line = main.next_shift_line
 	check(is_instance_valid(menu.shift_offer), "fast scrolling did not open the shift offer")
 	if not is_instance_valid(menu.shift_offer):
 		return
@@ -223,6 +251,7 @@ func check_shift_offer() -> void:
 		menu._step(1)
 	check(menu.shift_offer == null, "the reopened shift offer counted steps from before dismissal")
 	menu._step(1)
+	check(main.next_shift_line != next_line, "the reopened shift offer did not advance its joke")
 
 	var start = get_viewport().gui_get_focus_owner() as Button
 	if menu.shift_offer == null or start == null or start.text != "Play Multiverse Shift":
@@ -316,6 +345,7 @@ func run() -> void:
 	await check_piercing()
 	await check_new_enemies()
 	await check_enemy_reflection()
+	await check_abilities_hud()
 
 	# Start from the main menu and verify that waves advance.
 	main.show_menu()
@@ -353,7 +383,7 @@ func run() -> void:
 	check(is_instance_valid(main.menu), "menu did not open")
 	await check_shift_offer()
 	if failures.is_empty():
-		print("SMOKE PASS: %d dimensions, endless survival, soul pickups, upgrades, enemy tactics and the shift offer" % dimensions.packs.size())
+		print("SMOKE PASS: %d dimensions, endless survival, soul pickups, abilities HUD, enemy tactics and the shift offer" % dimensions.packs.size())
 	main.sfx.stop_all()
 	await get_tree().create_timer(0.2).timeout
 	get_tree().quit(0 if failures.is_empty() else 1)

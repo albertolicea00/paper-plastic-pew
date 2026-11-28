@@ -28,6 +28,28 @@ const CARDS = {
 	"feather_guard": {"name": "Feather Guard", "requires": {"bird": 2, "kunai": 2}, "values": [5], "text": "Inkwing kills trigger a blade pulse"},
 }
 
+const DETAILS = {
+	"size": "Shots are wider and can clip enemies the centerline would miss.",
+	"rate": "Reduces the time between blaster volleys.",
+	"spread": "Each pellet carries your blaster upgrades.",
+	"force": "Raises each pellet's direct damage and the blaster damage used by Arc Ink.",
+	"pierce": "A pellet keeps 72% of its damage after each enemy it passes through.",
+	"vigor": "Each rank also restores 20 health when acquired.",
+	"dash": "Lets you dash again sooner.",
+	"magnet": "Lets you collect souls without stepping as close to them.",
+	"haste": "Lets you reposition faster between dashes.",
+	"ember": "Blaster hits refresh a 3-second burn, dealt in half-second ticks.",
+	"frost": "Blaster hits slow movement for 2 seconds. Bosses take half the slow.",
+	"arc": "The first hit of a charged volley chains for 40% of that pellet's damage per bounce.",
+	"bird": "Your familiar swoops at visible enemies within 14 m.",
+	"kunai": "Each orbiting blade deals %d damage on contact. Hits share a cooldown per target.",
+	"thermal": "On a chilled target, a blaster hit bursts for 18 damage within 2.8 m.",
+	"wildfire": "Every arc bounce applies your full Ember Ink burn.",
+	"ice_blades": "Blades apply Frost Ink and deal 30% extra damage to already-chilled enemies.",
+	"stormwing": "A swoop launches a chain using your Arc Ink rank and 40% of the swoop's damage per bounce.",
+	"feather_guard": "A lethal swoop pulses within 4.5 m of you for 5 damage per orbiting blade.",
+}
+
 var ranks: Dictionary = {}
 var picks = 0
 var families = 0
@@ -43,10 +65,19 @@ func value(id: String) -> float:
 	return CARDS[id].values[rank(id) - 1]
 
 func preview(id: String) -> String:
+	return _effect_at(id, rank(id) + 1)
+
+func current_effect(id: String) -> String:
+	return _effect_at(id, rank(id))
+
+func description(id: String) -> String:
+	return DETAILS[id] % (8 + 2 * rank(id)) if id == "kunai" else DETAILS[id]
+
+func _effect_at(id: String, level: int) -> String:
 	var card: Dictionary = CARDS[id]
 	if card.has("requires"):
 		return card.text
-	var at = rank(id)
+	var at = level - 1
 	if card.has("intervals"):
 		return card.text % [card.values[at], card.intervals[at]]
 	return card.text % card.values[at]

@@ -25,6 +25,7 @@ var playing = false
 var paused = false
 var over = false
 var choosing_upgrade = false
+var inspecting_abilities = false
 var offered_upgrades: Array = []
 var souls = 0
 var soul_target = FIRST_SOUL_TARGET
@@ -96,6 +97,7 @@ func _ready() -> void:
 	hud = Hud.new()
 	hud.game = self
 	layer.add_child(hud)
+	touch.hud = hud
 	input = TwinInput.new()
 	input.game = self
 	input.touch = touch
@@ -232,8 +234,13 @@ func _style_pickup(node: Node3D, pack: DimensionPack) -> void:
 	node.add_child(orb)
 
 func _process(delta: float) -> void:
-	if Input.is_action_just_pressed("pause") and not over and not choosing_upgrade:
-		set_paused(not paused)
+	if Input.is_action_just_pressed("abilities"):
+		set_abilities_open(not inspecting_abilities)
+	elif Input.is_action_just_pressed("pause"):
+		if inspecting_abilities:
+			set_abilities_open(false)
+		else:
+			set_paused(not paused)
 	if Input.is_action_just_pressed("view") and playing:
 		set_view(VIEWS[(VIEWS.find(view) + 1) % VIEWS.size()])
 		main.set_setting("view", view)
@@ -303,8 +310,19 @@ func _suspend_fight(value: bool) -> void:
 	Input.emulate_mouse_from_touch = value
 	_update_mouse()
 
+func set_abilities_open(value: bool) -> void:
+	if value == inspecting_abilities or (value and not playing):
+		return
+	inspecting_abilities = value
+	_suspend_fight(value)
+	sfx.duck(0.35 if value else 1.0)
+	if value:
+		hud.show_abilities()
+	else:
+		hud.hide_abilities()
+
 func set_paused(value: bool) -> void:
-	if over or choosing_upgrade:
+	if over or choosing_upgrade or inspecting_abilities:
 		return
 	paused = value
 	_suspend_fight(value)
@@ -317,6 +335,8 @@ func end() -> void:
 	if over:
 		return
 	over = true
+	inspecting_abilities = false
+	hud.hide_abilities()
 	_suspend_fight(true)
 	Engine.time_scale = time_scale
 	sfx.danger = 0.0

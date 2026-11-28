@@ -21,6 +21,7 @@ var game: GameMatch
 var options: Dictionary = {}
 var best: Dictionary = {}
 var app_version = ""
+var next_shift_line = 0
 # Player options, kept between runs and applied by _apply_settings().
 # view: top | shoulder | weapon; quality: low | high; volumes 0..1.
 var settings: Dictionary = {"view": "top", "music": 0.6, "sfx": 0.8, "touch": false, "fullscreen": false, "fps": false, "quality": "high", "auto_fire": false}
@@ -51,11 +52,13 @@ func _ready() -> void:
 		add_child(Smoke.new())
 	elif options.has("play") or options.has("shift"):
 		start({"dimension": options.get("dimension", dimensions.active.id), "shift": options.has("shift"),
-			"autopilot": options.has("autopilot") or (options.has("capture") and not options.has("capture-upgrades") and not options.has("capture-enemies"))})
+			"autopilot": options.has("autopilot") or (options.has("capture") and not options.has("capture-upgrades") and not options.has("capture-enemies") and not options.has("capture-abilities"))})
 		if options.has("capture") and options.has("capture-upgrades"):
 			_preview_upgrade_cards()
 		if options.has("capture") and options.has("capture-enemies"):
 			_preview_enemies(options["capture-enemies"])
+		if options.has("capture") and options.has("capture-abilities"):
+			_preview_abilities(options["capture-abilities"])
 	else:
 		show_menu()
 	if options.has("capture"):
@@ -143,6 +146,17 @@ func _preview_upgrade_cards() -> void:
 	await get_tree().create_timer(2.8).timeout
 	if is_instance_valid(preview) and preview == game:
 		preview.drop(preview.player.position, "soul", preview.soul_target)
+
+func _preview_abilities(view: String) -> void:
+	var preview = game
+	for id in ["size", "size", "spread", "spread", "frost", "frost", "bird", "bird", "kunai", "kunai", "ice_blades", "feather_guard", "dash"]:
+		preview.player.apply_upgrade(id)
+	preview.soul_target += preview.player.build.picks * GameMatch.SOUL_TARGET_STEP
+	preview.souls = 18
+	if view == "details":
+		await get_tree().create_timer(2.65).timeout
+		if is_instance_valid(preview) and preview == game:
+			preview.set_abilities_open(true)
 
 func _preview_enemies(group: String) -> void:
 	game.director.timer = 300.0

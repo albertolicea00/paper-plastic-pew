@@ -4,6 +4,9 @@ extends Control
 ## corner radius, border, drop shadow and tilt come from the active pack's
 ## palette (ui_*) and "hud" block.
 
+const SOUL_SIZE = Vector2(268, 52)
+const STATUS_GAP = 10.0
+
 var game: GameMatch
 var banner = ""
 var banner_sub = ""
@@ -18,10 +21,17 @@ var sheet_body: Label
 var resume: Button
 var restart: Button
 var upgrade_overlay: ColorRect
+var abilities_overlay: ColorRect
+var pause_button: Button
+var abilities_button: Button
+var abilities_summary: VBoxContainer
+var summary_pack = ""
+var summary_picks = -1
 
 func _ready() -> void:
 	set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_build_status_buttons()
 	sheet = VBoxContainer.new()
 	sheet.set_anchors_and_offsets_preset(Control.PRESET_CENTER)
 	sheet.grow_horizontal = Control.GROW_DIRECTION_BOTH
@@ -43,6 +53,174 @@ func _ready() -> void:
 	_button("Controls", func(): _info("controls"))
 	_button("Settings", _open_settings)
 	_button("Credits", func(): _info("credits"))
+
+func _build_status_buttons() -> void:
+	pause_button = Button.new()
+	pause_button.text = "II"
+	pause_button.tooltip_text = "Pause"
+	pause_button.pressed.connect(game.set_paused.bind(true))
+	abilities_button = Button.new()
+	abilities_button.tooltip_text = "View abilities (B)"
+	abilities_button.pressed.connect(game.set_abilities_open.bind(true))
+	for button in [pause_button, abilities_button]:
+		button.focus_mode = Control.FOCUS_NONE
+		button.action_mode = BaseButton.ACTION_MODE_BUTTON_PRESS
+		button.mouse_default_cursor_shape = Control.CURSOR_POINTING_HAND
+		add_child(button)
+	abilities_summary = VBoxContainer.new()
+	abilities_summary.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	abilities_summary.add_theme_constant_override("separation", 6)
+	abilities_button.add_child(abilities_summary)
+	abilities_summary.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	abilities_summary.offset_left = 12.0
+	abilities_summary.offset_top = 8.0
+	abilities_summary.offset_right = -12.0
+	abilities_summary.offset_bottom = -8.0
+	resized.connect(_layout_status)
+
+func _soul_rect() -> Rect2:
+	var inset = TouchSticks.safe_insets(self)
+	return Rect2(Vector2(size.x - inset[2] - 24.0 - SOUL_SIZE.x - SOUL_SIZE.y - STATUS_GAP, inset[1] + 20.0), SOUL_SIZE)
+
+func _layout_status() -> void:
+	var souls = _soul_rect()
+	pause_button.position = Vector2(souls.end.x + STATUS_GAP, souls.position.y)
+	pause_button.size = Vector2.ONE * SOUL_SIZE.y
+	abilities_button.position = Vector2(souls.position.x, souls.end.y + STATUS_GAP)
+	abilities_button.size = Vector2(SOUL_SIZE.x + SOUL_SIZE.y + STATUS_GAP, abilities_summary.get_combined_minimum_size().y + 18.0)
+
+func _refresh_abilities_summary() -> void:
+	var build = game.player.build
+	var pack = game.dimensions.active
+	if pack.id == summary_pack and build.picks == summary_picks:
+		return
+	summary_pack = pack.id
+	summary_picks = build.picks
+	_skin_status_button(pause_button, 24)
+	_skin_status_button(abilities_button, 20)
+	for child in abilities_summary.get_children():
+		abilities_summary.remove_child(child)
+		child.queue_free()
+	_upgrade_label(abilities_summary, "Abilities  %d" % build.ranks.size(), 17, pack.color("ui_accent"))
+	if build.ranks.is_empty():
+		_upgrade_label(abilities_summary, "No upgrades yet", 14, pack.color("ui_fg"))
+	else:
+		var grid = GridContainer.new()
+		grid.columns = 2
+		grid.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		grid.add_theme_constant_override("h_separation", 10)
+		grid.add_theme_constant_override("v_separation", 4)
+		abilities_summary.add_child(grid)
+		for id in build.ranks:
+			var text = "%s  ·  Lv. %d" % [RunBuild.CARDS[id].name, build.rank(id)]
+			var item = _upgrade_label(grid, text, 14, pack.color("ui_fg"), 143.0)
+			item.horizontal_alignment = HORIZONTAL_ALIGNMENT_LEFT
+			item.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	_layout_status()
+
+func _skin_status_button(button: Button, text_size: int, primary: bool = false) -> void:
+	var pack = game.dimensions.active
+	var fill = pack.color("ui_accent") if primary else pack.color("ui_bg")
+	var ink = pack.color("ink")
+	var fg = pack.color("ui_fg")
+	var text = ink if primary and absf(fill.get_luminance() - ink.get_luminance()) > absf(fill.get_luminance() - fg.get_luminance()) else fg
+	for state in ["normal", "hover", "pressed", "disabled"]:
+		var color = fill.lightened(0.12) if state == "hover" else fill
+		button.add_theme_stylebox_override(state, _box(pack, color))
+	for state in ["font_color", "font_hover_color", "font_pressed_color", "font_focus_color", "font_disabled_color"]:
+		button.add_theme_color_override(state, text)
+	button.add_theme_font_override("font", _font())
+	button.add_theme_font_size_override("font_size", text_size)
+
+func handle_touch_press(at: Vector2) -> bool:
+	if not game.playing or not is_visible_in_tree():
+		return false
+	for button in [pause_button, abilities_button]:
+		if button.get_global_rect().has_point(at):
+			button.pressed.emit()
+			return true
+	return false
+
+func show_abilities() -> void:
+	var pack = game.dimensions.active
+	var build = game.player.build
+	abilities_overlay = ColorRect.new()
+	abilities_overlay.color = Color(0.025, 0.035, 0.055, 0.84)
+	add_child(abilities_overlay)
+	abilities_overlay.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	var center = CenterContainer.new()
+	abilities_overlay.add_child(center)
+	center.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	var inset = TouchSticks.safe_insets(self)
+	center.offset_left = inset[0] + 18.0
+	center.offset_top = inset[1] + 18.0
+	center.offset_right = -inset[2] - 18.0
+	center.offset_bottom = -inset[3] - 18.0
+	var panel = PanelContainer.new()
+	var frame = _box(pack, pack.color("ui_bg"))
+	frame.set_content_margin_all(22.0)
+	panel.add_theme_stylebox_override("panel", frame)
+	panel.custom_minimum_size = Vector2(minf(720.0, size.x - inset[0] - inset[2] - 36.0), minf(552.0, size.y - inset[1] - inset[3] - 36.0))
+	center.add_child(panel)
+
+	var body = VBoxContainer.new()
+	body.add_theme_constant_override("separation", 12)
+	panel.add_child(body)
+	_upgrade_label(body, "Abilities", 34, pack.color("ui_accent"))
+	_upgrade_label(body, "Upgrades %d / %d" % [build.picks, RunBuild.LIMIT], 15, pack.color("ui_fg"))
+	var scroll = ScrollContainer.new()
+	scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
+	scroll.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	body.add_child(scroll)
+	var list = VBoxContainer.new()
+	list.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	list.add_theme_constant_override("separation", 8)
+	scroll.add_child(list)
+	if build.ranks.is_empty():
+		_upgrade_label(list, "Collect souls and pick an upgrade to start your build.", 18, pack.color("ui_fg")).autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	for id in build.ranks:
+		_add_ability_detail(list, build, id)
+	var close = Button.new()
+	close.text = "Back to fight"
+	close.custom_minimum_size.y = 48.0
+	close.pressed.connect(game.set_abilities_open.bind(false))
+	_skin_status_button(close, 22, true)
+	body.add_child(close)
+	close.gui_input.connect(func(event):
+		if event.is_action_pressed("ui_up", true) or event.is_action_pressed("ui_down", true):
+			scroll.scroll_vertical += -64 if event.is_action_pressed("ui_up", true) else 64
+			close.accept_event()
+	)
+	close.grab_focus()
+
+func _add_ability_detail(list: VBoxContainer, build: RunBuild, id: String) -> void:
+	var pack = game.dimensions.active
+	var card = PanelContainer.new()
+	var style = _box(pack, pack.color("ui_bg").lightened(0.06))
+	style.set_content_margin_all(12.0)
+	card.add_theme_stylebox_override("panel", style)
+	list.add_child(card)
+	var content = VBoxContainer.new()
+	content.add_theme_constant_override("separation", 3)
+	card.add_child(content)
+	var header = HBoxContainer.new()
+	header.add_theme_constant_override("separation", 8)
+	content.add_child(header)
+	var name = _upgrade_label(header, RunBuild.CARDS[id].name, 21, pack.color("ui_fg"))
+	name.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	name.horizontal_alignment = HORIZONTAL_ALIGNMENT_LEFT
+	_upgrade_label(header, "Rank %d / %d" % [build.rank(id), build.cap(id)], 16, pack.color("ui_accent"))
+	if not RunBuild.CARDS[id].has("requires"):
+		_upgrade_label(content, build.current_effect(id), 16, pack.color("ui_accent")).horizontal_alignment = HORIZONTAL_ALIGNMENT_LEFT
+	var detail = _upgrade_label(content, build.description(id), 16, pack.color("ui_fg"))
+	detail.horizontal_alignment = HORIZONTAL_ALIGNMENT_LEFT
+	detail.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+
+func hide_abilities() -> void:
+	if is_instance_valid(abilities_overlay):
+		abilities_overlay.hide()
+		abilities_overlay.queue_free()
+		abilities_overlay = null
 
 func show_upgrades(cards: Array) -> void:
 	hide_upgrades()
@@ -244,6 +422,9 @@ func _bearing(dir: Vector3) -> float:
 	return atan2(flat.dot(right.normalized()), flat.dot(ahead.normalized()))
 
 func _process(delta: float) -> void:
+	_refresh_abilities_summary()
+	pause_button.disabled = not game.playing
+	abilities_button.disabled = not game.playing
 	banner_left = maxf(0.0, banner_left - delta / maxf(Engine.time_scale, 0.01))
 	# Blink Restart on the Game Over sheet so the player sees the main action.
 	if restart != null:
@@ -313,20 +494,22 @@ func _draw() -> void:
 	# Optional FPS counter, bottom left (Settings → Show FPS).
 	if game.main.settings.get("fps", false):
 		_text(Vector2(left, size.y - inset[3] - 16.0), "%d FPS" % Engine.get_frames_per_second(), 16, Color(fg, 0.8), HORIZONTAL_ALIGNMENT_LEFT, 5)
-	# Health and weapon, top left.
+	# Health, dash cooldown, and weapon on the left.
 	_bar(Rect2(left, top, 300, 34), player.health / player.max_health, pack.color("ui_danger") if player.health < 35 else pack.color("pickup_health"))
 	_text(Vector2(left + 14, top + 25), "%d" % ceilf(player.health), 20, fg, HORIZONTAL_ALIGNMENT_LEFT, 6)
-	_panel(Rect2(left, top + 46, 210, 44), pack.color("ui_bg"), -1.0)
-	_text(Vector2(left + 14, top + 77), pack.label(player.weapon_id, game.weapons[player.weapon_id].name), 22, accent, HORIZONTAL_ALIGNMENT_LEFT, 0, 182.0)
-	_bar(Rect2(left, top + 98, 120, 14), 1.0 - player.dash_wait / player.dash_cooldown, accent)
-	var soul_color = pack.color("pickup_soul")
+	_bar(Rect2(left, top + 39, 180, 14), 1.0 - player.dash_wait / player.dash_cooldown, accent)
+	_panel(Rect2(left, top + 63, 210, 44), pack.color("ui_bg"), -1.0)
+	_text(Vector2(left + 14, top + 94), pack.label(player.weapon_id, game.weapons[player.weapon_id].name), 22, accent, HORIZONTAL_ALIGNMENT_LEFT, 0, 182.0)
+
+	var souls = _soul_rect()
 	var maxed = player.build.picks >= RunBuild.LIMIT
 	var progress = "Build complete" if maxed else "Souls  %d / %d" % [mini(game.souls, game.soul_target), game.soul_target]
-	_panel(Rect2(left, top + 124, 200, 52), pack.color("ui_bg"), 0.0)
-	_text(Vector2(left + 14, top + 149), progress, 19, fg, HORIZONTAL_ALIGNMENT_LEFT, 0, 172.0)
-	var fill = 172.0 if maxed else 172.0 * clampf(float(game.souls) / game.soul_target, 0.0, 1.0)
-	draw_rect(Rect2(left + 14, top + 158, 172, 5), Color(fg, 0.22))
-	draw_rect(Rect2(left + 14, top + 158, fill, 5), soul_color)
+	_panel(souls, pack.color("ui_bg"), 0.0)
+	_text(souls.position + Vector2(14, 28), progress, 19, fg, HORIZONTAL_ALIGNMENT_LEFT, 0, souls.size.x - 28.0)
+	var track = Rect2(souls.position + Vector2(14, 37), Vector2(souls.size.x - 28.0, 5))
+	draw_rect(track, Color(fg, 0.22))
+	track.size.x *= 1.0 if maxed else clampf(float(game.souls) / game.soul_target, 0.0, 1.0)
+	draw_rect(track, pack.color("pickup_soul"))
 
 	var middle = size.x * 0.5
 	_panel(Rect2(middle - 150, top, 300, 46), pack.color("ui_bg"), 1.0)

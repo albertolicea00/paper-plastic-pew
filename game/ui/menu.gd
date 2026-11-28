@@ -44,7 +44,6 @@ var quit: Button
 var active_screen: Control
 var shift_offer: ColorRect
 var recent_steps: Array[int] = []
-var shift_line = 0
 
 func setup(owner_main: Node) -> void:
 	main = owner_main
@@ -78,7 +77,7 @@ func _ready() -> void:
 	if options.has("menu-settings"):
 		_open_settings()
 	if options.has("capture") and options.has("menu-shift-offer"):
-		_preview_shift_offer.call_deferred()
+		_preview_shift_offer.call_deferred(2 if options["menu-shift-offer"] == "repeat" else 1)
 
 func _build_actions() -> void:
 	top_actions = _row(self)
@@ -202,8 +201,8 @@ func _show_shift_offer() -> void:
 	content.add_theme_constant_override("separation", 16)
 	panel.add_child(content)
 
-	var line: Array = SHIFT_LINES[shift_line]
-	shift_line = (shift_line + 1) % SHIFT_LINES.size()
+	var line: Array = SHIFT_LINES[main.next_shift_line]
+	main.next_shift_line = (main.next_shift_line + 1) % SHIFT_LINES.size()
 	var heading = _label(content)
 	_write(heading, line[0], 32, pack.color("ui_accent"), panel.custom_minimum_size.x - 48.0, 0, true)
 	heading.custom_minimum_size.y = 46.0
@@ -236,9 +235,12 @@ func _dismiss_shift_offer() -> void:
 	shift_offer = null
 	_restore_menu_focus()
 
-func _preview_shift_offer() -> void:
-	for i in SHIFT_STEPS:
-		_step(1)
+func _preview_shift_offer(count: int) -> void:
+	for i in count:
+		if shift_offer != null:
+			_dismiss_shift_offer()
+		for step in SHIFT_STEPS:
+			_step(1)
 
 func _start(shift: bool = false) -> void:
 	start_requested.emit({"dimension": _pack().id, "shift": shift})
