@@ -6,6 +6,7 @@ const DASH_SPEED = 22.0
 const DASH_TIME = 0.16
 const DASH_COOLDOWN = 1.1
 var build = RunBuild.new()
+var arsenal: Arsenal
 var dash_cooldown = DASH_COOLDOWN
 var soul_reach = 1.3
 var blaster: Dictionary
@@ -16,9 +17,15 @@ var _orbit = 1.0
 
 func _ready() -> void:
 	blaster = game.weapons[weapon_id].duplicate()
+	arsenal = Arsenal.new()
+	arsenal.player = self
+	add_child(arsenal)
 
 func firing_weapon() -> Dictionary:
 	return blaster
+
+func volley_effect() -> Dictionary:
+	return arsenal.next_volley()
 
 func apply_upgrade(id: String) -> bool:
 	if not build.take(id):

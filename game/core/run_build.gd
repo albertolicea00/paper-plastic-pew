@@ -16,6 +16,11 @@ const CARDS = {
 	"dash": {"name": "Quick Step", "values": [0.92, 0.74], "text": "%.2f sec dash cooldown"},
 	"magnet": {"name": "Soul Reach", "values": [2.1, 2.9], "text": "%.1f m soul pickup range"},
 	"haste": {"name": "Light Foot", "values": [8.1, 8.7], "text": "%.1f m/s movement speed"},
+	"ember": {"name": "Ember Ink", "family": "Fire", "values": [6, 8, 10], "text": "Burns for %d damage / sec"},
+	"frost": {"name": "Frost Ink", "family": "Ice", "values": [15, 30, 45], "text": "Slows enemies by %d%%"},
+	"arc": {"name": "Arc Ink", "family": "Lightning", "values": [1, 2, 3], "text": "Chains to %d extra targets"},
+	"thermal": {"name": "Thermal Shock", "requires": {"ember": 2, "frost": 2}, "values": [18], "text": "Hits on chilled foes burst"},
+	"wildfire": {"name": "Wildfire", "requires": {"ember": 2, "arc": 2}, "values": [1], "text": "Arc hits spread your burn"},
 }
 
 var ranks: Dictionary = {}
@@ -34,7 +39,7 @@ func value(id: String) -> float:
 
 func preview(id: String) -> String:
 	var card: Dictionary = CARDS[id]
-	return card.text % card.values[rank(id)]
+	return card.text if card.has("requires") else card.text % card.values[rank(id)]
 
 func can_take(id: String) -> bool:
 	if picks >= LIMIT or not CARDS.has(id) or rank(id) >= cap(id):
@@ -71,7 +76,7 @@ func draft() -> Array:
 	for category in ["requires", "family"]:
 		for id in pool:
 			var card: Dictionary = CARDS[id]
-			if card.has(category) and (category != "family" or not card.has("requires")):
+			if card.has(category):
 				cards.append(id)
 				pool.erase(id)
 				break

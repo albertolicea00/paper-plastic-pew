@@ -2,6 +2,12 @@ class_name Enemy
 extends Actor
 ## AI actor. Targets the nearest living hostile.
 
+var burn_left = 0.0
+var burn_tick = 0.0
+var burn_damage = 0.0
+var chill_left = 0.0
+var chill_fraction = 0.0
+var thermal_wait = 0.0
 var target: Actor
 var prefer_range = 8.0
 var _retarget = 0.0
@@ -13,7 +19,31 @@ var _pattern_wait = 3.0
 var _pattern = 0
 var _charge = 0.0
 
+func ignite(damage_per_second: float) -> void:
+	if burn_left <= 0.0:
+		burn_tick = 0.5
+	burn_damage = damage_per_second * 0.5
+	burn_left = 3.0
+
+func chill(fraction: float) -> void:
+	chill_left = 2.0
+	chill_fraction = fraction * (0.5 if is_boss() else 1.0)
+
+func _tick_status(delta: float) -> void:
+	chill_left = maxf(0.0, chill_left - delta)
+	thermal_wait = maxf(0.0, thermal_wait - delta)
+	if burn_left > 0.0:
+		burn_tick -= minf(delta, burn_left)
+		burn_left = maxf(0.0, burn_left - delta)
+		if burn_tick <= 0.0001:
+			burn_tick += 0.5
+			game.vfx.burst(global_position + Vector3.UP, "effect_ember", 3, 2.0)
+			take_damage(burn_damage, game.player)
+
 func think(delta: float) -> void:
+	_tick_status(delta)
+	if not alive:
+		return
 	_retarget -= delta
 	_touch_wait -= delta
 	if _retarget <= 0.0 or not is_instance_valid(target) or not target.alive:
@@ -50,7 +80,7 @@ func think(delta: float) -> void:
 		_touch_wait = 0.8
 		rig.recoil = 1.0
 		target.take_damage(float(spec.touch) * damage_scale, self)
-	velocity = velocity.move_toward(_avoid(move.normalized(), delta) * pace, 30.0 * delta)
+	velocity = velocity.move_toward(_avoid(move.normalized(), delta) * pace * (1.0 - chill_fraction if chill_left > 0.0 else 1.0), 30.0 * delta)
 
 # Cheap obstacle avoidance: probe ahead and fan out until a free heading shows.
 func _avoid(heading: Vector3, delta: float) -> Vector3:

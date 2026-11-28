@@ -86,6 +86,9 @@ func _process(delta: float) -> void:
 func firing_weapon() -> Dictionary:
 	return game.weapons[weapon_id]
 
+func volley_effect() -> Dictionary:
+	return {}
+
 func fire() -> bool:
 	if cooldown > 0.0 or not alive or weapon_id == "":
 		return false
@@ -96,10 +99,11 @@ func fire() -> bool:
 	var muzzle = rig.muzzle_point()
 	var origin = Vector3(muzzle.x, MUZZLE_HEIGHT, muzzle.z)
 	var pellets = int(weapon.pellets)
+	var effect = volley_effect()
 	for i in pellets:
 		var angle = deg_to_rad(randf_range(-1.0, 1.0) * (float(weapon.spread) + aim_error))
 		angle += deg_to_rad((i - (pellets - 1) * 0.5) * float(weapon.get("fan_step", 0.0)))
-		game.projectiles.spawn(origin, aim.rotated(Vector3.UP, angle), weapon, self)
+		game.projectiles.spawn(origin, aim.rotated(Vector3.UP, angle), weapon, self, effect)
 	rig.recoil = 1.0
 	game.sfx.play(weapon.get("sound", "shot"), global_position)
 	return true

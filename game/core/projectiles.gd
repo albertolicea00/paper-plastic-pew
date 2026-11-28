@@ -36,13 +36,13 @@ func rebuild() -> void:
 	for node in meshes:
 		node.multimesh.mesh = Dimensions.hub.active.builder.bullet_mesh()
 
-func spawn(origin: Vector3, heading: Vector3, weapon: Dictionary, shooter: Actor) -> void:
+func spawn(origin: Vector3, heading: Vector3, weapon: Dictionary, shooter: Actor, volley: Dictionary = {}) -> void:
 	if shots.size() >= CAPACITY:
 		return
 	shots.append({
 		"at": origin, "heading": heading.normalized(), "speed": float(weapon.speed), "damage": float(weapon.damage) * shooter.damage_scale,
 		"life": float(weapon.range) / float(weapon.speed), "team": shooter.team, "shooter": shooter,
-		"pierce": int(weapon.get("pierce", 0)), "passed": [],
+		"pierce": int(weapon.get("pierce", 0)), "passed": [], "volley": volley,
 		"radius": float(weapon.get("hit_radius", 0.0)),
 		"splash": float(weapon.get("splash", 0.0)), "size": float(weapon.get("size", 1.0)), "hostile": 0 if shooter.team == game.player.team else 1 })
 
@@ -121,8 +121,11 @@ func _land(shot: Dictionary, at: Vector3, victim) -> void:
 		game.vfx.shake(0.5)
 		game.sfx.play("explosion", at)
 	elif victim is Actor:
+		var tint = KEYS[shot.hostile]
+		if shooter == game.player and victim is Enemy:
+			tint = game.player.arsenal.blaster_hit(victim, shot.damage, shot.volley)
 		victim.take_damage(shot.damage, shooter)
-		game.vfx.burst(at, KEYS[shot.hostile], 5, 5.0)
+		game.vfx.burst(at, tint, 5, 5.0)
 	else:
 		game.vfx.burst(at, KEYS[shot.hostile], 3, 3.0)
 
