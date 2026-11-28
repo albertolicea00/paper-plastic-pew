@@ -15,6 +15,13 @@ signal start_requested(config: Dictionary)
 const EDGE = 16.0
 const SHIFT_STEPS = 6
 const SHIFT_WINDOW_MS = 1600
+const SHIFT_LINES = [
+	["Careful! Space-time has corners.", "You moved so fast you nearly folded reality in half."],
+	["Oh no. You again.", "Reality just put the fragile worlds on the top shelf."],
+	["The multiverse felt that.", "Somewhere, a paper universe just got a crease."],
+	["Please stop shaking the universe.", "The Plastic Blocks are starting to rattle."],
+	["Time called. It wants a break.", "Apparently six dimension hops count as a workout."],
+]
 
 var main: Node
 var packs: Array = []
@@ -37,6 +44,7 @@ var quit: Button
 var active_screen: Control
 var shift_offer: ColorRect
 var recent_steps: Array[int] = []
+var shift_line = 0
 
 func setup(owner_main: Node) -> void:
 	main = owner_main
@@ -194,14 +202,16 @@ func _show_shift_offer() -> void:
 	content.add_theme_constant_override("separation", 16)
 	panel.add_child(content)
 
+	var line: Array = SHIFT_LINES[shift_line]
+	shift_line = (shift_line + 1) % SHIFT_LINES.size()
 	var heading = _label(content)
-	_write(heading, "Careful! Space-time has corners.", 32, pack.color("ui_accent"), panel.custom_minimum_size.x - 48.0, 0, true)
+	_write(heading, line[0], 32, pack.color("ui_accent"), panel.custom_minimum_size.x - 48.0, 0, true)
 	heading.custom_minimum_size.y = 46.0
 	var detail = _label(content)
 	detail.clip_text = false
 	detail.text_overrun_behavior = TextServer.OVERRUN_NO_TRIMMING
 	detail.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	_write(detail, "You moved so fast you nearly folded reality in half. In Multiverse Shift, dimensions change while you fight.", 19, pack.color("ui_fg"), 0.0, 0, true)
+	_write(detail, "%s In Multiverse Shift, dimensions change while you fight." % line[1], 19, pack.color("ui_fg"), 0.0, 0, true)
 	var play_shift = _button("Play Multiverse Shift", func(): _start(true))
 	play_shift.custom_minimum_size.y = 58.0
 	_skin(play_shift, true, 24)
