@@ -29,7 +29,7 @@ MACOS_ZIP := builds/macos/paper-plastic-pew.zip
 MACOS_DMG := builds/macos/paper-plastic-pew-v$(VERSION)-$(VERSION_CODE)-release.dmg
 WINDOWS_EXE := builds/windows/paper-plastic-pew-v$(VERSION)-$(VERSION_CODE)-release.exe
 DIMENSION ?= anime
-MODE ?= survival
+CAPTURE_ARGS ?=
 VIEW ?= top
 
 .PHONY: ipa dmg exe help import run touch shift check capture captures android android-release \
@@ -40,9 +40,9 @@ help:
 	  'make import           Import Godot resources' \
 	  'make run              Run the desktop game' \
 	  'make touch            Run with touch controls visible' \
-	  'make shift            Jump straight into Multiverse Shift mode' \
+	  'make shift            Preview dimension shifts in endless survival' \
 	  'make check            Run the headless gameplay checks' \
-	  'make capture          Save builds/captures/$$DIMENSION.png (DIMENSION=anime MODE=survival)' \
+	  'make capture          Save builds/captures/$$DIMENSION.png (DIMENSION=anime)' \
 	  'make captures         Capture every dimension' \
 	  'make android          Export builds/android/paper-plastic-pew-v<version>-<code>-debug.apk' \
 	  'make android-release  Export the matching -release.apk signed with keys/release.properties' \
@@ -65,7 +65,7 @@ touch: import
 	"$(GODOT_BIN)" --path "$(PROJECT)" -- --touch
 
 shift: import
-	"$(GODOT_BIN)" --path "$(PROJECT)" -- --mode=shift
+	"$(GODOT_BIN)" --path "$(PROJECT)" -- --shift
 
 check:
 	GODOT_BIN="$(GODOT_BIN)" "$(PYTHON)" tools/check.py
@@ -73,7 +73,7 @@ check:
 capture:
 	mkdir -p builds/captures
 	"$(GODOT_BIN)" --path "$(PROJECT)" --resolution 1280x720 -- --capture="$(CURDIR)/builds/captures/$(DIMENSION).png" \
-	  --dimension=$(DIMENSION) --mode=$(MODE) --arena=crossroads --view=$(VIEW) --mute --capture-after=7
+	  --dimension=$(DIMENSION) --play --view=$(VIEW) --mute --capture-after=7 $(CAPTURE_ARGS)
 
 captures:
 	for folder in $(PROJECT)/dimensions/*/; do $(MAKE) capture DIMENSION=$$(basename $$folder); done

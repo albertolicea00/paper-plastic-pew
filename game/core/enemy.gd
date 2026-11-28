@@ -1,7 +1,6 @@
 class_name Enemy
 extends Actor
-## AI actor. Targets the nearest living actor on another team, so the same
-## brain drives wave enemies (one shared team) and skirmish bots (one team each).
+## AI actor. Targets the nearest living hostile.
 
 var target: Actor
 var prefer_range = 8.0

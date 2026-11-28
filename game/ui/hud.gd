@@ -17,6 +17,7 @@ var sheet_title: Label
 var sheet_body: Label
 var resume: Button
 var restart: Button
+var upgrade_overlay: ColorRect
 
 func _ready() -> void:
 	set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
@@ -42,6 +43,92 @@ func _ready() -> void:
 	_button("Controls", func(): _info("controls"))
 	_button("Settings", _open_settings)
 	_button("Credits", func(): _info("credits"))
+
+func show_upgrades(cards: Array) -> void:
+	hide_upgrades()
+	var pack = game.dimensions.active
+	upgrade_overlay = ColorRect.new()
+	upgrade_overlay.color = Color(0.025, 0.035, 0.055, 0.82)
+	add_child(upgrade_overlay)
+	upgrade_overlay.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	var center = CenterContainer.new()
+	upgrade_overlay.add_child(center)
+	center.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	var inset = TouchSticks.safe_insets(self)
+	center.offset_left = inset[0]
+	center.offset_top = inset[1]
+	center.offset_right = -inset[2]
+	center.offset_bottom = -inset[3]
+	var available_width = size.x - inset[0] - inset[2]
+	var compact = available_width < 760
+	var panel = PanelContainer.new()
+	var panel_style = _box(pack, pack.color("ui_bg"))
+	panel_style.set_content_margin_all(22)
+	panel.add_theme_stylebox_override("panel", panel_style)
+	center.add_child(panel)
+	var column = VBoxContainer.new()
+	column.add_theme_constant_override("separation", 18)
+	panel.add_child(column)
+	_upgrade_label(column, "Choose an upgrade", 38 if not compact else 30, pack.color("ui_fg"))
+	var row = BoxContainer.new()
+	row.vertical = compact
+	row.add_theme_constant_override("separation", 14)
+	column.add_child(row)
+	var buttons: Array[Button] = []
+	for id in cards:
+		var button = Button.new()
+		button.custom_minimum_size = Vector2(minf(300, available_width - 64) if compact else 222, 92 if compact else 154)
+		button.mouse_default_cursor_shape = Control.CURSOR_POINTING_HAND
+		var fill = pack.color("ui_bg").lightened(0.08)
+		button.add_theme_stylebox_override("normal", _box(pack, fill))
+		button.add_theme_stylebox_override("hover", _box(pack, fill.lightened(0.10)))
+		button.add_theme_stylebox_override("pressed", _box(pack, fill.darkened(0.12)))
+		var focus_style = _box(pack, Color.TRANSPARENT)
+		focus_style.draw_center = false
+		focus_style.border_color = pack.color("ui_accent")
+		focus_style.set_border_width_all(3)
+		button.add_theme_stylebox_override("focus", focus_style)
+		button.pressed.connect(game.choose_upgrade.bind(id))
+		row.add_child(button)
+		buttons.append(button)
+
+		var content = VBoxContainer.new()
+		content.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		content.alignment = BoxContainer.ALIGNMENT_CENTER
+		content.add_theme_constant_override("separation", 5)
+		button.add_child(content)
+		content.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+		var rank: int = game.player.upgrades.get(id, 0) + 1
+		_upgrade_label(content, "Rank %d / %d" % [rank, Player.UPGRADES[id].cap], 16, pack.color("ui_accent"))
+		_upgrade_label(content, Player.UPGRADES[id].name, 25, pack.color("ui_fg"))
+		_upgrade_label(content, game.player.upgrade_effect(id), 17, pack.color("ui_fg"))
+
+	for i in buttons.size():
+		var before = buttons[posmod(i - 1, buttons.size())]
+		var after = buttons[(i + 1) % buttons.size()]
+		if compact:
+			buttons[i].focus_neighbor_top = buttons[i].get_path_to(before)
+			buttons[i].focus_neighbor_bottom = buttons[i].get_path_to(after)
+		else:
+			buttons[i].focus_neighbor_left = buttons[i].get_path_to(before)
+			buttons[i].focus_neighbor_right = buttons[i].get_path_to(after)
+	buttons[0].grab_focus()
+
+func hide_upgrades() -> void:
+	if is_instance_valid(upgrade_overlay):
+		upgrade_overlay.hide()
+		upgrade_overlay.queue_free()
+		upgrade_overlay = null
+
+func _upgrade_label(parent: Control, text: String, text_size: int, color: Color) -> void:
+	var label = Label.new()
+	label.text = _case(text)
+	label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	label.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	label.add_theme_font_override("font", _font())
+	label.add_theme_font_size_override("font_size", text_size)
+	label.add_theme_color_override("font_color", color)
+	parent.add_child(label)
 
 func _info(which: String) -> void:
 	var screen = InfoScreen.new()
@@ -200,7 +287,6 @@ func _draw() -> void:
 	var inset = TouchSticks.safe_insets(self)
 	var left = inset[0] + 24.0
 	var top = inset[1] + 20.0
-	var right = size.x - inset[2] - 24.0
 	var player = game.player
 	var fg = pack.color("ui_fg")
 	var accent = pack.color("ui_accent")
@@ -212,41 +298,35 @@ func _draw() -> void:
 	_bar(Rect2(left, top, 300, 34), player.health / player.max_health, pack.color("ui_danger") if player.health < 35 else pack.color("pickup_health"))
 	_text(Vector2(left + 14, top + 25), "%d" % ceilf(player.health), 20, fg, HORIZONTAL_ALIGNMENT_LEFT, 6)
 	_panel(Rect2(left, top + 46, 210, 44), pack.color("ui_bg"), -1.0)
-	var rounds: int = player.ammo.get(player.weapon_id, -1)
-	var rounds_text = "INF" if rounds < 0 else str(rounds)
-	var rounds_width = _font().get_string_size(rounds_text, HORIZONTAL_ALIGNMENT_LEFT, -1, 22).x
-	_text(Vector2(left + 14, top + 77), pack.label(player.weapon_id, game.weapons[player.weapon_id].name), 22, accent, HORIZONTAL_ALIGNMENT_LEFT, 0, 196.0 - 14.0 - rounds_width - 10.0)
-	_text(Vector2(left + 196, top + 77), rounds_text, 22, fg, HORIZONTAL_ALIGNMENT_RIGHT)
+	_text(Vector2(left + 14, top + 77), pack.label(player.weapon_id, game.weapons[player.weapon_id].name), 22, accent, HORIZONTAL_ALIGNMENT_LEFT, 0, 182.0)
 	_bar(Rect2(left, top + 98, 120, 14), 1.0 - player.dash_wait / Player.DASH_COOLDOWN, accent)
-	# Mode status, top centre.
+	var soul_color = pack.color("pickup_soul")
+	var maxed = player.available_upgrades().is_empty()
+	var progress = "Fully upgraded" if maxed else "Souls  %d / %d" % [mini(game.souls, game.soul_target), game.soul_target]
+	_panel(Rect2(left, top + 124, 200, 52), pack.color("ui_bg"), 0.0)
+	_text(Vector2(left + 14, top + 149), progress, 19, fg, HORIZONTAL_ALIGNMENT_LEFT, 0, 172.0)
+	var fill = 172.0 if maxed else 172.0 * clampf(float(game.souls) / game.soul_target, 0.0, 1.0)
+	draw_rect(Rect2(left + 14, top + 158, 172, 5), Color(fg, 0.22))
+	draw_rect(Rect2(left + 14, top + 158, fill, 5), soul_color)
+
 	var middle = size.x * 0.5
-	if director.mode == "skirmish":
-		var rows = director.board()
-		_panel(Rect2(right - 250, top + 64, 200, 20 + rows.size() * 26), Color(pack.color("ui_bg"), 0.8), 1.0)
-		for i in rows.size():
-			var tone = accent if rows[i][0] == player.label else fg
-			_text(Vector2(right - 236, top + 92 + i * 26), rows[i][0], 20, tone)
-			_text(Vector2(right - 64, top + 92 + i * 26), str(rows[i][1]), 20, tone, HORIZONTAL_ALIGNMENT_RIGHT)
-		_text(Vector2(middle, top + 30), "First to %d" % Director.KILL_LIMIT, 26, fg, HORIZONTAL_ALIGNMENT_CENTER, 8)
-		if not player.alive and not game.over:
-			_text(Vector2(middle, size.y * 0.6), "Respawning...", 30, fg, HORIZONTAL_ALIGNMENT_CENTER, 8)
-	else:
-		_panel(Rect2(middle - 150, top, 300, 46), pack.color("ui_bg"), 1.0)
-		_text(Vector2(middle - 134, top + 32), "Wave %d" % director.wave, 24, accent)
-		_text(Vector2(middle + 134, top + 32), "%d" % game.score, 24, fg, HORIZONTAL_ALIGNMENT_RIGHT)
-		if is_instance_valid(director.boss) and director.boss.alive:
-			_bar(Rect2(middle - 260, top + 58, 520, 22), director.boss.health / director.boss.max_health, pack.color("boss"))
+	_panel(Rect2(middle - 150, top, 300, 46), pack.color("ui_bg"), 1.0)
+	_text(Vector2(middle - 134, top + 32), "Wave %d" % director.wave, 24, accent)
+	_text(Vector2(middle + 134, top + 32), "%d" % game.score, 24, fg, HORIZONTAL_ALIGNMENT_RIGHT)
+	if is_instance_valid(director.boss) and director.boss.alive:
+		_bar(Rect2(middle - 220, top + 58, 440, 30), director.boss.health / director.boss.max_health, pack.color(director.boss.spec.look.color))
+		_text(Vector2(middle, top + 80), director.boss.display_name(), 18, fg, HORIZONTAL_ALIGNMENT_CENTER, 5, 410.0)
 	if game.shifting:
 		var warn = director.shift_timer < 3.0
 		_text(Vector2(middle, top + 112), "Shift in %d" % ceilf(director.shift_timer) if warn else pack.title, 30 if warn else 20, accent if warn else fg, HORIZONTAL_ALIGNMENT_CENTER, 8)
 	# Behind and weapon views aim down the middle of the screen.
-	if game.view != "top" and player.alive and not sheet.visible:
+	if game.view != "top" and player.alive and game.playing:
 		var centre = size * 0.5
 		for arm in [Vector2(1, 0), Vector2(-1, 0), Vector2(0, 1), Vector2(0, -1)]:
 			draw_line(centre + arm * 7.0, centre + arm * 19.0, pack.color("ink"), 6.0, true)
 			draw_line(centre + arm * 8.0, centre + arm * 18.0, accent, 3.0, true)
 	# Edge chevrons for nearby threats you cannot see, in the body-locked views.
-	if game.view != "top" and player.alive and not sheet.visible:
+	if game.view != "top" and player.alive and game.playing:
 		var near = game.actors.filter(func(a): return a.alive and a.team != player.team)
 		near.sort_custom(func(a, b): return a.global_position.distance_squared_to(player.global_position) < b.global_position.distance_squared_to(player.global_position))
 		for enemy in near.slice(0, 5):
@@ -255,10 +335,10 @@ func _draw() -> void:
 			if absf(_bearing(dir)) > 0.5:
 				_edge_marker(_bearing(dir), pack.color("ui_danger"), 0.55)
 	# Hurt arrow: where the last hit came from, in every view.
-	if hurt_left > 0.0 and player.alive and not sheet.visible:
+	if hurt_left > 0.0 and player.alive and game.playing:
 		_edge_marker(_bearing(hurt_from), pack.color("ui_danger"), hurt_left / 1.1, true)
 	# Announcement banner.
-	if banner_left > 0.0 and not sheet.visible:
+	if banner_left > 0.0 and game.playing:
 		var age = banner_span - banner_left
 		var pop = minf(1.0, age * 8.0) * minf(1.0, banner_left * 4.0)
 		var at = Vector2(middle, size.y * 0.3)

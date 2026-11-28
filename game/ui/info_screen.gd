@@ -153,7 +153,7 @@ func _draw_keyboard(c: Control, r: Rect2) -> void:
 	_caption(c, left + Vector2((k.x + gap) * 1.5, -22), "MOVE", pack.color("ui_accent"))
 	# Action keys row.
 	var row = left + Vector2(0, (k.y + gap) * 2 + 34)
-	var keys = [["SPACE", "DASH", 92.0], ["Q", "SWAP", k.x], ["V", "VIEW", k.x], ["ESC", "PAUSE", 72.0]]
+	var keys = [["SPACE", "DASH", 92.0], ["V", "VIEW", k.x], ["ESC", "PAUSE", 72.0]]
 	var x = row.x
 	for key in keys:
 		_cap(c, Vector2(x, row.y), Vector2(key[2], k.y), key[0], key[1])
@@ -186,13 +186,9 @@ func _draw_mouse(c: Control, at: Vector2, side: Vector2) -> void:
 const GLYPHS = "res://assets/ui/controllers/glyphs/"
 const STICK = preload(GLYPHS + "stick.png")
 const XA = preload(GLYPHS + "xbox_a.png")
-const XY = preload(GLYPHS + "xbox_y.png")
 const XLB = preload(GLYPHS + "xbox_lb.png")
-const XRB = preload(GLYPHS + "xbox_rb.png")
 const PCROSS = preload(GLYPHS + "ps_cross.png")
-const PTRI = preload(GLYPHS + "ps_triangle.png")
 const PL1 = preload(GLYPHS + "ps_l1.png")
-const PR1 = preload(GLYPHS + "ps_r1.png")
 
 # A button-by-button map: no controller drawing, just each input and its action.
 # Each row: action, Xbox glyph(s), PlayStation glyph(s). A null glyph draws a
@@ -202,7 +198,6 @@ func _draw_gamepad(c: Control, r: Rect2) -> void:
 		["Move", [STICK], [STICK], "Left"],
 		["Aim & fire", [STICK], [STICK], "Right"],
 		["Dash", [XA, XLB], [PCROSS, PL1], ""],
-		["Swap weapon", [XY, XRB], [PTRI, PR1], ""],
 		["Pause", [], [], "Start"],
 		["Change view", [], [], "Back / Share"]]
 	var fg = pack.color("ui_fg")
@@ -261,7 +256,6 @@ func _draw_touch(c: Control, r: Rect2) -> void:
 	_stick(c, right_c, 46, "AIM / FIRE")
 	# Action buttons.
 	_touch_btn(c, right_c + Vector2(-20, -120), "DASH")
-	_touch_btn(c, right_c + Vector2(-110, -90), "SWAP")
 	_touch_btn(c, screen.position + Vector2(screen.size.x - 40, 36), "II")
 	_caption(c, screen.position + Vector2(screen.size.x * 0.5, -22), "DRAG EACH THUMB — LEFT MOVES, RIGHT AIMS & FIRES", Color(pack.color("ui_fg"), 0.85))
 

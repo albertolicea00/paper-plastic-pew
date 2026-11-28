@@ -1,17 +1,16 @@
 # Paper, Plastic, Pew!
 
-A multiverse top-down twin-stick shooter where arenas, art direction, and character animation shift across a growing roster of **Paper** and **Plastic** visual dimensions.
+A single-player twin-stick survival shooter set in a procedural world with **Paper** and **Plastic** visual dimensions.
 
-> **Status:** Playable vertical slice on desktop. Six dimensions (Anime / Manga, Cartoon / Comic, Clay / Plasticine, Plastic Blocks, Pixel Art, Stickman) — each with its own shapes, shaders, animation, arenas, music and HUD theme — plus four modes, three camera views and real-time dimension shifts. Not yet played on a phone; Android and iOS builds are produced with `make android-release` (signed APK) and `make ipa`; desktop with `make dmg` and `make exe`.
+> **Status:** Playable vertical slice on desktop. Six dimensions (Anime / Manga, Cartoon / Comic, Clay / Plasticine, Plastic Blocks, Pixel Art, Stickman) — each with its own shapes, shaders, animation, music and HUD theme — and three camera views. Not yet played on a phone; Android and iOS builds are produced with `make android-release` (signed APK) and `make ipa`; desktop with `make dmg` and `make exe`.
 
 ## Run
 
 Install Godot 4.6.3 and run from the repository root:
 
 ```sh
-make run      # desktop: WASD or arrows to move, mouse to aim and fire, Space to dash, Q to swap weapon, Esc to pause
+make run      # desktop: WASD or arrows to move, mouse to aim and fire, Space to dash, Esc to pause
 make touch    # same, with the dual touch sticks visible
-make shift    # straight into Multiverse Shift mode
 make check    # headless gameplay checks
 make help     # every target, including exports and captures
 ```
@@ -59,15 +58,17 @@ Built around a modular **Dimension Pack** architecture so new styles can be adde
 
 ## Core Gameplay
 
-- **Perspective & Controls:** Top-down twin-stick shooter (dual virtual sticks on mobile; mouse + keyboard or gamepad on desktop).
-- **Single-Dimension Play:** Pick any individual world/style to play through themed arenas, enemies, and bosses.
-- **Multiverse Shift Mode (Sudden Style-Switching):** A dedicated mode where **all styles are in play** and the active dimension **snaps/shifts suddenly mid-match** (by timer, wave, or portal/event), forcing you to adapt on the fly as the whole world, animation, and feel transform in an instant.
+Pick a dimension and difficulty, then survive as many waves as you can in a generated, unbounded map. Every fifth wave brings a boss. The first boss is **The Warden**.
 
-## Game Modes
+Defeated enemies drop souls. Standard enemies drop 1, tanks drop 3, and The Warden drops 8. When you collect enough, the fight pauses and you choose one card for your blaster.
 
-- **Single-Player:** Wave survival, dimension-based campaign progression, and boss encounters.
-- **Offline / Local:** Skirmishes with AI bots (and local multiplayer where supported).
-- **Online PvP / Co-op *(Later Phase)*:** Planned after the core single-player and offline experience is complete.
+| Card | Effect |
+| --- | --- |
+| Bigger Shots | Increases projectile size and hit area. |
+| Rapid Fire | Increases shots per second. |
+| Spread Shot | Fires two, then three projectiles in a fan. |
+
+Each choice raises the next soul target, and extra souls carry over. Upgrades reset each run.
 
 ## Platforms & Language
 

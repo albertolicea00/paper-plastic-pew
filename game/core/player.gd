@@ -5,11 +5,53 @@ extends Actor
 const DASH_SPEED = 22.0
 const DASH_TIME = 0.16
 const DASH_COOLDOWN = 1.1
-var inventory: Array = ["blaster"]
+const UPGRADES = {
+	"size": {"name":	"Bigger Shots",	"cap": 4},
+	"rate": {"name":	"Rapid Fire",	"cap": 4},
+	"spread": {"name":	"Spread Shot",	"cap": 2},
+}
+const SIZE_STEP = 0.35
+const RATE_STEP = 1.5
+
+var upgrades: Dictionary = {}
+var blaster: Dictionary
 var dash_left = 0.0
 var dash_wait = 0.0
 var dash_dir = Vector3.ZERO
 var _orbit = 1.0
+
+func _ready() -> void:
+	blaster = game.weapons[weapon_id].duplicate()
+
+func firing_weapon() -> Dictionary:
+	return blaster
+
+func available_upgrades() -> Array:
+	return UPGRADES.keys().filter(func(id): return upgrades.get(id, 0) < UPGRADES[id].cap)
+
+func upgrade_effect(id: String) -> String:
+	var next: int = upgrades.get(id, 0) + 1
+	match id:
+		"size":
+			return "%d%% wider shots" % roundi(SIZE_STEP * next * 100.0)
+		"rate":
+			return "%.1f shots / sec" % (float(game.weapons[weapon_id].rate) + RATE_STEP * next)
+		"spread":
+			return "%d shots in a fan" % (next + 1)
+	return ""
+
+func apply_upgrade(id: String) -> void:
+	var rank: int = upgrades.get(id, 0) + 1
+	upgrades[id] = rank
+	match id:
+		"size":
+			blaster.size = 1.0 + SIZE_STEP * rank
+			blaster.hit_radius = 0.13 + SIZE_STEP * rank * 0.26
+		"rate":
+			blaster.rate = float(game.weapons[weapon_id].rate) + RATE_STEP * rank
+		"spread":
+			blaster.pellets = rank + 1
+			blaster.fan_step = 12.0
 
 func think(delta: float) -> void:
 	dash_wait = maxf(0.0, dash_wait - delta)
@@ -39,8 +81,6 @@ func think(delta: float) -> void:
 			aim = move.normalized()
 		firing = input.firing
 		dashing = Input.is_action_just_pressed("dash")
-		if Input.is_action_just_pressed("swap"):
-			cycle_weapon()
 	if dashing and dash_wait <= 0.0:
 		dash_left = DASH_TIME
 		dash_wait = DASH_COOLDOWN
@@ -55,25 +95,7 @@ func think(delta: float) -> void:
 	else:
 		velocity = velocity.move_toward(move.limit_length() * speed, 70.0 * delta)
 	if firing:
-		if ammo.get(weapon_id, -1) == 0:
-			inventory.erase(weapon_id)
-			ammo.erase(weapon_id)
-			weapon_id = "blaster"
 		fire()
-
-func cycle_weapon() -> void:
-	if inventory.size() < 2:
-		return
-	weapon_id = inventory[(inventory.find(weapon_id) + 1) % inventory.size()]
-	cooldown = maxf(cooldown, 0.15)
-	game.sfx.play("swap")
-
-func grant(weapon: String) -> void:
-	var amount = int(game.weapons[weapon].get("pickup", 0))
-	ammo[weapon] = ammo.get(weapon, 0) + amount
-	if not inventory.has(weapon):
-		inventory.append(weapon)
-	weapon_id = weapon
 
 func heal(amount: float) -> void:
 	health = minf(max_health, health + amount)

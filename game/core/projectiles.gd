@@ -8,9 +8,17 @@ const KEYS = ["bullet_player", "bullet_enemy"]
 var game: GameMatch
 var shots: Array[Dictionary] = []
 var meshes: Array[MultiMeshInstance3D] = []
+var wide_cast: ShapeCast3D
+var wide_shape = SphereShape3D.new()
 
 func _ready() -> void:
 	game = get_parent()
+	wide_cast = ShapeCast3D.new()
+	wide_cast.enabled = false
+	wide_cast.shape = wide_shape
+	wide_cast.collision_mask = 3
+	wide_cast.add_exception(game.player)
+	add_child(wide_cast)
 	add_to_group(Dimensions.REBUILT)
 	for key in KEYS:
 		var node = MultiMeshInstance3D.new()
@@ -35,6 +43,7 @@ func spawn(origin: Vector3, heading: Vector3, weapon: Dictionary, shooter: Actor
 	shots.append({
 		"at": origin, "heading": heading.normalized(), "speed": float(weapon.speed), "damage": float(weapon.damage) * shooter.damage_scale,
 		"life": float(weapon.range) / float(weapon.speed), "team": shooter.team, "shooter": shooter,
+		"radius": float(weapon.get("hit_radius", 0.0)),
 		"splash": float(weapon.get("splash", 0.0)), "size": float(weapon.get("size", 1.0)), "hostile": 0 if shooter.team == game.player.team else 1 })
 
 func _physics_process(delta: float) -> void:
@@ -45,10 +54,7 @@ func _physics_process(delta: float) -> void:
 	for shot in shots:
 		shot.life -= delta
 		var to: Vector3 = shot.at + shot.heading * shot.speed * delta
-		var query = PhysicsRayQueryParameters3D.create(shot.at, to, 3)
-		if is_instance_valid(shot.shooter):
-			query.exclude = [shot.shooter.get_rid()]
-		var hit = space.intersect_ray(query)
+		var hit = _wide_hit(shot, to) if shot.radius > 0.0 else _ray_hit(space, shot, to)
 		var victim = hit.get("collider")
 		if victim is Actor and victim.team == shot.team:
 			hit = {}
@@ -62,6 +68,25 @@ func _physics_process(delta: float) -> void:
 			continue
 		kept.append(shot)
 	shots = kept
+
+func _ray_hit(space: PhysicsDirectSpaceState3D, shot: Dictionary, to: Vector3) -> Dictionary:
+	var query = PhysicsRayQueryParameters3D.create(shot.at, to, 3)
+	if is_instance_valid(shot.shooter):
+		query.exclude = [shot.shooter.get_rid()]
+	return space.intersect_ray(query)
+
+func _wide_hit(shot: Dictionary, to: Vector3) -> Dictionary:
+	wide_shape.radius = shot.radius
+	wide_cast.global_position = shot.at
+	wide_cast.target_position = to - shot.at
+	wide_cast.force_shapecast_update()
+	var hit: Dictionary = {}
+	for index in wide_cast.get_collision_count():
+		var collider = wide_cast.get_collider(index)
+		hit = {"position": wide_cast.get_collision_point(index), "collider": collider}
+		if not collider is Actor:
+			break
+	return hit
 
 func _land(shot: Dictionary, at: Vector3, victim) -> void:
 	var shooter: Actor = shot.shooter if is_instance_valid(shot.shooter) else null
@@ -81,15 +106,17 @@ func _land(shot: Dictionary, at: Vector3, victim) -> void:
 		game.vfx.burst(at, KEYS[shot.hostile], 3, 3.0)
 
 func _process(_delta: float) -> void:
+	var centre = game.player.global_position
 	var counts = [0, 0]
 	for shot in shots:
 		var which: int = shot.hostile
 		var thickness: float = 0.26 * shot.size
 		# Scale in the bullet's own axes so it stretches along its flight.
 		var basis = Basis.looking_at(shot.heading, Vector3.UP) * Basis.from_scale(Vector3(thickness, thickness, thickness * 2.4))
-		meshes[which].multimesh.set_instance_transform(counts[which], Transform3D(basis, shot.at))
+		meshes[which].multimesh.set_instance_transform(counts[which], Transform3D(basis, shot.at - centre))
 		counts[which] += 1
 	for which in 2:
+		meshes[which].global_position = centre
 		meshes[which].multimesh.visible_instance_count = counts[which]
 
 func clear() -> void:

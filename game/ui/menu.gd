@@ -4,19 +4,13 @@ extends Control
 ## object per dimension pack; picking one lifts it and themes the whole menu
 ## with that pack. Contract with core/main.gd: setup(main) is called before
 ## the node enters the tree, and start_requested carries a match config:
-## {mode: survival|shift|campaign|skirmish, dimension: <pack id>, bots: 1..8, difficulty: 0..2}
-## Developer arguments: --menu-pick=<pack id> --menu-mode=<mode>
+## {dimension: <pack id>, difficulty: 0..2}
+## Developer arguments: --menu-pick=<pack id>
 ##   --menu-objects=<kind,kind,...> (force desk objects by pack order)
 ##   --menu-start (press Start after a moment, for automated checks)
 
 signal start_requested(config: Dictionary)
 
-# id, name, one-liner, uses every dimension
-const MODES = [
-	["survival", "Survival", "Endless waves in one world", false],
-	["shift", "Multiverse Shift", "Waves while reality snaps between worlds", true],
-	["campaign", "Campaign", "Stage and boss in every world, in order", true],
-	["skirmish", "Skirmish vs bots", "Free-for-all against AI in one world", false]]
 const LEVELS = ["Easy", "Normal", "Hard"]
 const SIDE = 404.0
 const EDGE = 16.0
@@ -24,12 +18,7 @@ const EDGE = 16.0
 var main: Node
 var packs: Array = []
 var pick = 0
-var mode = 0
 var level = 1
-var endless = false
-var map_row: HBoxContainer
-var map_buttons: Array[Button] = []
-var bots = 4
 var desk: MenuDesk
 var title: Label
 var card: PanelContainer
@@ -39,14 +28,11 @@ var card_tagline: Label
 var prev: Button
 var next: Button
 var side: PanelContainer
-var mode_buttons: Array[Button] = []
+var survival_title: Label
+var best_score: Label
 var level_buttons: Array[Button] = []
 var level_label: Label
 var info_buttons: Array[Button] = []
-var bots_row: HBoxContainer
-var bots_label: Label
-var bots_value: Label
-var bots_buttons: Array[Button] = []
 var go: Button
 var quit: Button
 
@@ -60,9 +46,6 @@ func _ready() -> void:
 	for i in packs.size():
 		if packs[i].id == options.get("menu-pick", main.dimensions.active.id):
 			pick = i
-	for i in MODES.size():
-		if MODES[i][0] == options.get("menu-mode", ""):
-			mode = i
 	desk = MenuDesk.new()
 	desk.setup(packs, Array(str(options.get("menu-objects", "")).split(",", false)))
 	desk.selected = pick
@@ -116,32 +99,10 @@ func _build_side() -> void:
 	column.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	column.add_theme_constant_override("separation", 6)
 	scroll.add_child(column)
-	for i in MODES.size():
-		var button = _button("", func(): _set_mode(i, true))
-		button.custom_minimum_size = Vector2(0, 58)
-		button.focus_entered.connect(func(): _set_mode(i, false))
-		var pad = MarginContainer.new()
-		pad.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
-		pad.mouse_filter = Control.MOUSE_FILTER_IGNORE
-		pad.add_theme_constant_override("margin_left", 16)
-		pad.add_theme_constant_override("margin_right", 16)
-		button.add_child(pad)
-		var row = HBoxContainer.new()
-		row.mouse_filter = Control.MOUSE_FILTER_IGNORE
-		pad.add_child(row)
-		var words = VBoxContainer.new()
-		words.mouse_filter = Control.MOUSE_FILTER_IGNORE
-		words.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-		words.alignment = BoxContainer.ALIGNMENT_CENTER
-		words.add_theme_constant_override("separation", 2)
-		row.add_child(words)
-		_label(words, HORIZONTAL_ALIGNMENT_LEFT)
-		_label(words, HORIZONTAL_ALIGNMENT_LEFT)
-		var best = _label(row, HORIZONTAL_ALIGNMENT_RIGHT)
-		best.size_flags_horizontal = Control.SIZE_SHRINK_END
-		button.set_meta("labels", [words.get_child(0), words.get_child(1), best])
-		column.add_child(button)
-		mode_buttons.append(button)
+	survival_title = _label(column, HORIZONTAL_ALIGNMENT_LEFT)
+	survival_title.custom_minimum_size.y = 38
+	best_score = _label(column, HORIZONTAL_ALIGNMENT_LEFT)
+	best_score.custom_minimum_size.y = 28
 	var levels = _row(column)
 	level_label = _label(levels, HORIZONTAL_ALIGNMENT_LEFT)
 	level_label.custom_minimum_size = Vector2(92, 0)
@@ -152,30 +113,6 @@ func _build_side() -> void:
 		button.set_meta("row", true)
 		levels.add_child(button)
 		level_buttons.append(button)
-	map_row = _row(column)
-	var map_label = _label(map_row, HORIZONTAL_ALIGNMENT_LEFT)
-	map_label.custom_minimum_size = Vector2(92, 0)
-	map_label.set_meta("map_label", true)
-	for choice in [[false, "Fixed"], [true, "Endless"]]:
-		var button = _button(choice[1], func(): endless = choice[0])
-		button.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-		button.set_meta("row", true)
-		button.set_meta("endless", choice[0])
-		map_row.add_child(button)
-		map_buttons.append(button)
-	bots_row = _row(column)
-	bots_label = _label(bots_row, HORIZONTAL_ALIGNMENT_LEFT)
-	bots_label.custom_minimum_size = Vector2(92, 0)
-	var fewer = _button("-", func(): bots = maxi(1, bots - 1))
-	var more = _button("+", func(): bots = mini(8, bots + 1))
-	bots_buttons = [fewer, more]
-	for button in bots_buttons:
-		button.custom_minimum_size = Vector2(72, 48)
-		button.set_meta("row", true)
-	bots_row.add_child(fewer)
-	bots_value = _label(bots_row)
-	bots_value.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	bots_row.add_child(more)
 	var gap = Control.new()
 	gap.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	gap.mouse_filter = Control.MOUSE_FILTER_IGNORE
@@ -246,15 +183,8 @@ func _choose(index: int) -> void:
 	_refresh()
 	_layout()
 
-func _set_mode(index: int, confirm: bool) -> void:
-	mode = index
-	# Accept on a mode moves on to Start, so two presses begin a match.
-	if confirm and get_viewport().gui_get_focus_owner() == mode_buttons[index]:
-		go.grab_focus()
-	_refresh()
-
 func _start() -> void:
-	start_requested.emit({"mode": MODES[mode][0], "dimension": _pack().id, "bots": bots, "difficulty": level, "endless": endless})
+	start_requested.emit({"dimension": _pack().id, "difficulty": level})
 
 func _input(event: InputEvent) -> void:
 	var by = 0
@@ -345,9 +275,7 @@ func _refresh() -> void:
 	var pack = _pack()
 	var fg = pack.color("ui_fg")
 	var accent = pack.color("ui_accent")
-	var everywhere: bool = MODES[mode][3]
 	desk.select(pick)
-	desk.all_worlds = everywhere
 	var panel = _box(Color(pack.color("ui_bg"), 0.94))
 	panel.set_content_margin_all(14)
 	side.add_theme_stylebox_override("panel", panel)
@@ -357,32 +285,14 @@ func _refresh() -> void:
 	plate.content_margin_top = 8
 	plate.content_margin_bottom = 10
 	card.add_theme_stylebox_override("panel", plate)
-	var inner = SIDE - 28.0 - 32.0
-	for i in MODES.size():
-		var chosen = i == mode
-		_skin(mode_buttons[i], chosen)
-		var labels: Array = mode_buttons[i].get_meta("labels")
-		var tone = _on(pack.color("ui_accent") if chosen else pack.color("ui_bg").lightened(0.1))
-		var score: int = main.best.get(MODES[i][0], 0)
-		_write(labels[2], "Best %d" % score if score > 0 else "", 15, tone)
-		var room = inner - (labels[2].get_minimum_size().x + 8.0 if score > 0 else 0.0)
-		_write(labels[0], MODES[i][1], 23, tone, room)
-		_write(labels[1], MODES[i][2], 15, Color(tone, 0.85), room)
+	_write(survival_title, "Endless Survival", 27, fg)
+	var score: int = main.best.get("endless_survival", 0)
+	best_score.visible = score > 0
+	_write(best_score, "Best score %d" % score, 18, accent)
 	_write(level_label, "Difficulty", 16, fg, 92.0)
 	for i in LEVELS.size():
 		_skin(level_buttons[i], i == level, 18)
 		level_buttons[i].text = _case(LEVELS[i])
-	# Endless map is pointless for the stage-based campaign.
-	map_row.visible = MODES[mode][0] != "campaign"
-	_write(map_row.get_child(0), "Map", 16, fg, 92.0)
-	for button in map_buttons:
-		_skin(button, button.get_meta("endless") == endless, 18)
-		button.text = _case("Endless" if button.get_meta("endless") else "Fixed")
-	bots_row.visible = MODES[mode][0] == "skirmish"
-	_write(bots_label, "Bots", 16, fg, 92.0)
-	_write(bots_value, str(bots), 26, accent)
-	for button in bots_buttons:
-		_skin(button, false, 28)
 	for button in info_buttons:
 		_skin(button, false, 20)
 		button.text = _case(button.text)

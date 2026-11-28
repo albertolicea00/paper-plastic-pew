@@ -37,7 +37,7 @@ A pack changes how the game looks, moves, sounds and feels. It never changes col
 	"overlay": {"shader": "overlay.gdshader", "params": {"strength": 0.5}},
 	"animator": "animator.gd",
 	"builder": "builder.gd",
-	"names": {"blaster": "Ink Brush", "grunt": "Sketch", "boss": "Editor-in-Chief"},
+	"names": {"blaster": "Ink Brush", "grunt": "Sketch", "warden": "The Warden"},
 	"hud": {"radius": 2, "border": 3, "shadow": 5, "tilt": 2.0, "uppercase": true, "font_scale": 1.0},
 	"feel": {"hitstop": 0.05, "shake": 1.3}
 }
@@ -109,7 +109,7 @@ Parts: `body`, `head`, `visor`, `hand_l`, `hand_r`, `foot_l`, `foot_r`, and when
 | --- | --- |
 | `character(rig, look, kind)` | a character, with `rig.add_part(name, mesh, position, palette_key, role, euler)` |
 | `block(holder, extent, shape, role, color_key)` | the look of one arena block (wall or prop) |
-| `pickup(holder, what)` | a pickup: `health`, `scatter`, `rapid` or `launcher` |
+| `pickup(holder, what)` | a health pickup |
 | `bullet_mesh()` | the bullet mesh (unit size, flies along -Z) |
 | `decorate(holder, arena)` | scenery without collision around the arena |
 
@@ -117,13 +117,13 @@ Rules:
 
 - Shapes are visual only; collision is shared. A character fits a capsule of radius 0.45 and height 1.8 before `look.scale`; a block stays inside its `extent` footprint (height is free); scenery stays outside the playfield or flat on the floor.
 - Characters must have the parts `body`, `head`, `hand_l`, `hand_r`, `foot_l`, `foot_r`, plus `weapon` unless `look.weapon` is false. The weapon sits in the right hand and points along -Z: the weapon view shows only `weapon` and `hand_r`. Extra parts with any names are welcome, and the pack's own animator may move them.
-- `kind` is `player`, `grunt`, `runner`, `tank`, `boss` or `bot`. Give each a silhouette that reads at a glance from above, from behind and at eye level: the three camera views.
+- The character builder receives `player`, `grunt`, `runner`, `tank` or the shared `boss` rig type. Give each a silhouette that reads at a glance from above, from behind and at eye level: the three camera views.
 - A shift rebuilds every shape on the same frame. Get meshes through `box()`, `sphere()`, `capsule()`, `cylinder()`, `cone()` or `shared(key, callable)`, which cache them; never create a new mesh per call. Add nodes with `add(parent, mesh, position, role, palette_key, euler)`.
 - Keep no reference to the pack in the builder; use `Dimensions.hub.active` if you need it.
 
-`names` in `pack.json` renames weapons (`blaster scatter rapid launcher`) for the HUD.
+`names` in `pack.json` can rename the blaster (`blaster`) and The Warden (`warden`) in the HUD. `pickup_soul` in the palette sets soul color.
 
-`arenas.json` uses the format of `game/core/data/arenas.json`. Survival and skirmish pick from it; Multiverse Shift and Campaign use the shared arenas because the layout must be the same in every dimension.
+Survival generates an unbounded arena and streams props around the player. Arena geometry is shared across dimensions.
 
 ## HUD theme and feel
 
@@ -150,5 +150,6 @@ Events: `shot scatter rapid launch enemy_shot boss_shot explosion hit hurt die d
 ```sh
 make check                                  # headless: every pack loads and survives shifts
 make capture DIMENSION=anime                # saves builds/captures/anime.png from a live match
-godot --path game -- --mode=shift           # play with random shifts
+make shift                                 # preview dimension shifts in survival
+make capture CAPTURE_ARGS=--capture-upgrades  # preview the upgrade cards
 ```

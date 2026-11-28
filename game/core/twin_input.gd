@@ -6,12 +6,12 @@ extends Node
 
 const ACTIONS = {
 	"move_left": [KEY_A, KEY_LEFT], "move_right": [KEY_D, KEY_RIGHT], "move_up": [KEY_W, KEY_UP], "move_down": [KEY_S, KEY_DOWN],
-	"dash": [KEY_SPACE, KEY_SHIFT], "swap": [KEY_Q, KEY_E], "pause": [KEY_ESCAPE, KEY_P], "view": [KEY_V], "fire": [] }
+	"dash": [KEY_SPACE, KEY_SHIFT], "pause": [KEY_ESCAPE, KEY_P], "view": [KEY_V], "fire": [] }
 const AXES = {
 	"move_left": [JOY_AXIS_LEFT_X, -1], "move_right": [JOY_AXIS_LEFT_X, 1], "move_up": [JOY_AXIS_LEFT_Y, -1], "move_down": [JOY_AXIS_LEFT_Y, 1],
 	"aim_left": [JOY_AXIS_RIGHT_X, -1], "aim_right": [JOY_AXIS_RIGHT_X, 1], "aim_up": [JOY_AXIS_RIGHT_Y, -1], "aim_down": [JOY_AXIS_RIGHT_Y, 1],
 	"fire": [JOY_AXIS_TRIGGER_RIGHT, 1] }
-const BUTTONS = {"dash": [JOY_BUTTON_A, JOY_BUTTON_LEFT_SHOULDER], "swap": [JOY_BUTTON_Y, JOY_BUTTON_RIGHT_SHOULDER], "pause": [JOY_BUTTON_START], "view": [JOY_BUTTON_BACK]}
+const BUTTONS = {"dash": [JOY_BUTTON_A, JOY_BUTTON_LEFT_SHOULDER], "pause": [JOY_BUTTON_START], "view": [JOY_BUTTON_BACK]}
 const MOUSE_TURN = 0.0028
 const STICK_TURN = 2.8
 
@@ -25,7 +25,7 @@ var firing = false
 var look = 0.0
 
 static func register_actions() -> void:
-	for action in ["move_left", "move_right", "move_up", "move_down", "aim_left", "aim_right", "aim_up", "aim_down", "fire", "dash", "swap", "pause", "view"]:
+	for action in ["move_left", "move_right", "move_up", "move_down", "aim_left", "aim_right", "aim_up", "aim_down", "fire", "dash", "pause", "view"]:
 		if InputMap.has_action(action):
 			continue
 		InputMap.add_action(action, 0.25)
@@ -57,7 +57,7 @@ func _input(event: InputEvent) -> void:
 	if event is InputEventMouseMotion and Input.mouse_mode == Input.MOUSE_MODE_CAPTURED:
 		look += event.relative.x * MOUSE_TURN
 	if touch != null:
-		touch.visible = device == "touch" or game.config.get("touch", false)
+		touch.visible = game.playing and (device == "touch" or game.config.get("touch", false))
 
 func take_look() -> float:
 	var turned = look
@@ -65,6 +65,8 @@ func take_look() -> float:
 	return turned
 
 func _process(delta: float) -> void:
+	if not game.playing:
+		return
 	move = Input.get_vector("move_left", "move_right", "move_up", "move_down")
 	if game.view != "top":
 		# The camera follows the facing, so the second stick turns instead of pointing.

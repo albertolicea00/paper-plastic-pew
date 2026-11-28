@@ -8,7 +8,7 @@ const PALETTE = {
 	"bg": "#1c1e26", "floor": "#8a8f9c", "floor_alt": "#7b808d", "wall": "#4b5063", "prop": "#c98b4a",
 	"player": "#3fa7d6", "player_accent": "#ffd23f", "grunt": "#e4572e", "runner": "#f3a712",
 	"tank": "#7b4bb7", "boss": "#b80c3c", "bot": "#59c26a", "weapon": "#2b2d38", "ink": "#12131a",
-	"bullet_player": "#ffe66d", "bullet_enemy": "#ff4f79", "pickup_health": "#59c26a", "pickup_ammo": "#3fa7d6",
+	"bullet_player": "#ffe66d", "bullet_enemy": "#ff4f79", "pickup_health": "#59c26a", "pickup_ammo": "#3fa7d6", "pickup_soul": "#b5ffff",
 	"flash": "#ffffff", "ui_bg": "#1c1e26", "ui_fg": "#ffffff", "ui_accent": "#ffd23f", "ui_danger": "#ff4f79" }
 const ENVIRONMENT = {"ambient": "#ffffff", "ambient_energy": 0.45, "light": "#ffffff", "light_energy": 1.0, "light_pitch": -58.0, "light_yaw": -35.0, "shadows": true}
 const HUD = {"radius": 8.0, "border": 3.0, "shadow": 4.0, "tilt": 0.0, "uppercase": false, "font_scale": 1.0}

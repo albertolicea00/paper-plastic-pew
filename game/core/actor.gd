@@ -1,6 +1,6 @@
 class_name Actor
 extends CharacterBody3D
-## Anything that moves, shoots and takes damage: player, enemies and bots.
+## Anything that moves, shoots and takes damage: player and enemies.
 ## Subclasses implement think() to set velocity, aim and firing.
 
 signal died(actor: Actor, killer: Actor)
@@ -17,13 +17,11 @@ var speed = 5.0
 var alive = true
 var aim = Vector3.FORWARD
 var weapon_id = ""
-var ammo: Dictionary = {}
 var cooldown = 0.0
 var aim_error = 0.0
 var damage_scale = 1.0
 var shield = 0.0
 var kills = 0
-# Persistent actors (player, skirmish bots) stay in the scene to be revived.
 var persistent = false
 var rig: CharacterRig
 var _gone = 0.0
@@ -52,7 +50,13 @@ func setup(owner_game: GameMatch, actor_kind: String, actor_team: int) -> void:
 	add_child(collider)
 	rig = CharacterRig.new()
 	add_child(rig)
-	rig.build(look, kind)
+	rig.build(look, look.get("build", kind))
+
+func is_boss() -> bool:
+	return spec.get("boss", false)
+
+func display_name() -> String:
+	return game.dimensions.active.label(kind, label)
 
 func think(_delta: float) -> void:
 	pass
@@ -79,22 +83,22 @@ func _process(delta: float) -> void:
 	if game.playing:
 		rig.tick(delta)
 
+func firing_weapon() -> Dictionary:
+	return game.weapons[weapon_id]
+
 func fire() -> bool:
 	if cooldown > 0.0 or not alive or weapon_id == "":
 		return false
-	var weapon: Dictionary = game.weapons[weapon_id]
-	var left: int = ammo.get(weapon_id, -1)
-	if left == 0:
-		return false
-	if left > 0:
-		ammo[weapon_id] = left - 1
+	var weapon = firing_weapon()
 	cooldown = 1.0 / float(weapon.rate)
 	# Bullets leave the weapon muzzle, not the chest; keep them on the aim plane
 	# so travel stays flat and matches the crosshair.
 	var muzzle = rig.muzzle_point()
 	var origin = Vector3(muzzle.x, MUZZLE_HEIGHT, muzzle.z)
-	for i in int(weapon.pellets):
+	var pellets = int(weapon.pellets)
+	for i in pellets:
 		var angle = deg_to_rad(randf_range(-1.0, 1.0) * (float(weapon.spread) + aim_error))
+		angle += deg_to_rad((i - (pellets - 1) * 0.5) * float(weapon.get("fan_step", 0.0)))
 		game.projectiles.spawn(origin, aim.rotated(Vector3.UP, angle), weapon, self)
 	rig.recoil = 1.0
 	game.sfx.play(weapon.get("sound", "shot"), global_position)
@@ -122,15 +126,3 @@ func die(killer: Actor) -> void:
 	if is_instance_valid(killer) and killer != self:
 		killer.kills += 1
 	died.emit(self, killer)
-
-func revive(at: Vector3) -> void:
-	global_position = at
-	alive = true
-	health = max_health
-	collision_layer = 2
-	collision_mask = 3
-	shield = 2.0
-	_gone = 0.0
-	rig.dead = false
-	rig.death = 0.0
-	rig.spawn = 0.0

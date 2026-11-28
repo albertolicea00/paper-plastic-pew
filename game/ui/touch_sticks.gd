@@ -47,13 +47,10 @@ func layout() -> void:
 	var right = size.x - inset[2]
 	var top = inset[1]
 	var bottom = size.y - inset[3]
-	# FIRE takes the spot SWAP used to hold; DASH stays in the lower cluster.
 	fire_button = [Vector2(right - 210, bottom - 330), 36.0, "FIRE"]
 	buttons = {
 		"dash": [Vector2(right - 90, bottom - 290), 44.0, "DASH"],
 		"view": [Vector2(left + 150, bottom - 310), 30.0, "VIEW"],
-		# SWAP sits up by the pause button for now; it is slated to be deprecated.
-		"swap": [Vector2(right - 112, top + 46), 28.0, "SWAP"],
 		"pause": [Vector2(right - 46, top + 46), 28.0, "II"] }
 
 func rest(side: int) -> Vector2:

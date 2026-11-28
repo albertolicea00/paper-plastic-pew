@@ -3,14 +3,15 @@ extends Node
 ## menu and a match.
 ## Developer arguments (after `--`):
 ##   --smoke                      headless gameplay check, see core/smoke.gd
-##   --mode=<mode> --dimension=<id> --arena=<id> --bots=<n>   start a match directly
+##   --play --dimension=<id>      start an endless survival match directly
+##   --shift                    preview dimension shifts during survival
 ##   --touch                      show touch controls on desktop
 ##   --mute                       silence music and effects (for test captures)
 ##   --view=top|shoulder|weapon   camera view for this run
 ##   --autopilot                  let the test pilot play
 ##   --capture=<file.png>         save a frame after --capture-after seconds (default 4) and quit;
-##                                without --mode it captures the menu
-##   --menu-pick=<id> --menu-mode=<mode> --menu-start   preselect in the menu; see ui/menu.gd
+##                                without --play it captures the menu
+##   --menu-pick=<id> --menu-start   preselect in the menu; see ui/menu.gd
 
 const SAVE = "user://save.cfg"
 var dimensions: Dimensions
@@ -46,9 +47,11 @@ func _ready() -> void:
 	_apply_settings()
 	if options.has("smoke"):
 		add_child(Smoke.new())
-	elif options.has("mode"):
-		start({"mode": options.mode, "dimension": options.get("dimension", dimensions.active.id), "arena": options.get("arena", ""),
-			"bots": int(options.get("bots", "4")), "endless": options.has("endless"), "autopilot": options.has("autopilot") or options.has("capture")})
+	elif options.has("play") or options.has("shift"):
+		start({"dimension": options.get("dimension", dimensions.active.id), "shift": options.has("shift"),
+			"autopilot": options.has("autopilot") or (options.has("capture") and not options.has("capture-upgrades"))})
+		if options.has("capture") and options.has("capture-upgrades"):
+			_preview_upgrade_cards()
 	else:
 		show_menu()
 	if options.has("capture"):
@@ -118,9 +121,15 @@ func _save() -> void:
 		save.set_value("settings", key, settings[key])
 	save.save(SAVE)
 
+func _preview_upgrade_cards() -> void:
+	var preview = game
+	await get_tree().create_timer(2.8).timeout
+	if is_instance_valid(preview) and preview == game:
+		preview.drop(preview.player.position, "soul", GameMatch.FIRST_SOUL_TARGET)
+
 func _capture() -> void:
 	await get_tree().create_timer(float(options.get("capture-after", "4"))).timeout
-	await RenderingServer.frame_post_draw
+	RenderingServer.force_draw(false)
 	get_viewport().get_texture().get_image().save_png(options.capture)
 	# Free the scene and audio first, or Godot reports leaked resources at exit.
 	_clear()

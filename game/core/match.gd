@@ -1,7 +1,7 @@
 class_name GameMatch
 extends Node3D
 ## One play session: arena, actors, camera and the systems around them.
-## config: {mode, dimension, arena, bots, difficulty, touch, autopilot}
+## config: {dimension, difficulty, touch, autopilot, shift}
 
 const PLAYER_TEAM = 1
 const ENEMY_TEAM = 2
@@ -11,6 +11,8 @@ const VIEWS = ["top", "shoulder", "weapon"]
 const VIEW_NAMES = {"top": "Top-down", "shoulder": "Behind", "weapon": "Weapon"}
 const VIEW_FOV = {"top": 45.0, "shoulder": 62.0, "weapon": 74.0}
 const WARM_ROLES = ["floor", "wall", "prop", "character", "weapon", "bullet", "pickup", "flash"]
+const FIRST_SOUL_TARGET = 4
+const SOUL_TARGET_STEP = 3
 const DATA = "res://core/data/"
 
 var main: Node
@@ -22,7 +24,9 @@ var kinds: Dictionary = {}
 var playing = false
 var paused = false
 var over = false
-var victory = false
+var choosing_upgrade = false
+var souls = 0
+var soul_target = FIRST_SOUL_TARGET
 var autopilot = false
 var shifting = false
 var time_scale = 1.0
@@ -52,12 +56,11 @@ func setup(owner_main: Node, match_config: Dictionary) -> void:
 	dimensions = main.dimensions
 	sfx = main.sfx
 	autopilot = config.get("autopilot", false)
-	shifting = config.get("mode", "survival") == "shift"
+	shifting = config.get("shift", false)
 
 func _ready() -> void:
 	weapons = read("weapons.json")
 	kinds = read("enemies.json")
-	var arenas = read("arenas.json")
 	dimensions.shift_to(config.get("dimension", dimensions.active.id))
 	world = WorldEnvironment.new()
 	world.environment = Environment.new()
@@ -66,15 +69,7 @@ func _ready() -> void:
 	add_child(sun)
 	arena = Arena.new()
 	add_child(arena)
-	# Endless map (not for campaign, which is stage-based); else a fixed arena.
-	# A dimension's own arenas are used when the whole match stays in it.
-	if config.get("endless", false) and config.get("mode", "") != "campaign":
-		arena.build({"name": "Endless", "size": [60, 60], "player": [0, 0], "spawns": [], "endless": true})
-	else:
-		var own: Dictionary = dimensions.active.arenas
-		var pool = own if not own.is_empty() and not shifting and config.get("mode", "") != "campaign" else arenas
-		var wanted: String = config.get("arena", "")
-		arena.build(own.get(wanted, arenas.get(wanted, pool[pool.keys().pick_random()])))
+	arena.build({"name": "Endless", "size": [60, 60], "player": [0, 0], "spawns": [], "endless": true})
 	projectiles = Projectiles.new()
 	vfx = Vfx.new()
 	camera = Camera3D.new()
@@ -156,16 +151,18 @@ func on_hit(actor: Actor, _amount: float, from: Actor) -> void:
 func _on_died(actor: Actor, killer: Actor) -> void:
 	if not actor.persistent:
 		actors.erase(actor)
-	vfx.burst(actor.global_position + Vector3(0, 0.8, 0), actor.spec.look.get("color", "grunt"), 18 if actor.kind != "boss" else 60, 8.0)
+	vfx.burst(actor.global_position + Vector3(0, 0.8, 0), actor.spec.look.get("color", "grunt"), 18 if not actor.is_boss() else 60, 8.0)
 	sfx.play("die", actor.global_position)
 	if killer == player and actor != player:
 		score += int(actor.spec.get("score", 0)) * (2 if shifting else 1)
-		vfx.hitstop(3.0 if actor.kind == "boss" else 1.0)
+		vfx.hitstop(3.0 if actor.is_boss() else 1.0)
 		vfx.impact(0.5)
-		var roll = randf()
-		if actor.team == ENEMY_TEAM and roll < 0.2:
-			drop(actor.global_position, "health" if roll < 0.09 else ["scatter", "rapid", "launcher"].pick_random())
-	director.on_death(actor, killer)
+		if actor.team == ENEMY_TEAM:
+			if not player.available_upgrades().is_empty():
+				drop(actor.global_position, "soul", int(actor.spec.get("souls", 1)))
+			if randf() < 0.09:
+				drop(actor.global_position + Vector3(0.65, 0, 0), "health")
+	director.on_death(actor)
 
 func set_view(next: String) -> void:
 	view = next if next in VIEWS else "top"
@@ -199,17 +196,38 @@ func _place_camera() -> void:
 			camera.look_at(focus)
 	camera.position += vfx.camera_offset() * (0.25 if view != "top" else 1.0)
 
-func drop(at: Vector3, what: String) -> void:
+func drop(at: Vector3, what: String, value: int = 0) -> void:
 	var node = Node3D.new()
-	dimensions.active.builder.pickup(node, what)
 	node.position = arena.clamp_inside(at) + Vector3(0, 0.6, 0)
 	node.set_meta("what", what)
-	node.set_meta("life", 14.0)
+	node.set_meta("value", value)
+	node.set_meta("life", 30.0 if what == "soul" else 14.0)
 	add_child(node)
+	_style_pickup(node, dimensions.active)
 	pickups.append(node)
 
+func _style_pickup(node: Node3D, pack: DimensionPack) -> void:
+	if node.get_meta("what") == "health":
+		pack.builder.pickup(node, "health")
+		return
+	var value: int = node.get_meta("value")
+	var radius = 0.15 + 0.085 * sqrt(float(value))
+	var sphere = SphereMesh.new()
+	sphere.radius = radius
+	sphere.height = radius * 2.0
+	sphere.radial_segments = 12
+	sphere.rings = 6
+	var light = StandardMaterial3D.new()
+	light.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	light.albedo_color = pack.color("pickup_soul")
+	var orb = MeshInstance3D.new()
+	orb.mesh = sphere
+	orb.material_override = light
+	orb.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	node.add_child(orb)
+
 func _process(delta: float) -> void:
-	if Input.is_action_just_pressed("pause") and not over:
+	if Input.is_action_just_pressed("pause") and not over and not choosing_upgrade:
 		set_paused(not paused)
 	if Input.is_action_just_pressed("view") and playing:
 		set_view(VIEWS[(VIEWS.find(view) + 1) % VIEWS.size()])
@@ -238,40 +256,69 @@ func _process(delta: float) -> void:
 			if what == "health":
 				player.heal(30.0)
 			else:
-				player.grant(what)
-				hud.announce(dimensions.active.label(what, weapons[what].name), "", 1.0)
+				souls += int(node.get_meta("value"))
 			sfx.play("pickup")
-			vfx.burst(node.position, "pickup_health" if what == "health" else "pickup_ammo", 10, 5.0)
+			vfx.burst(node.position, "pickup_" + what, 10, 5.0)
 		if taken or life <= 0.0:
 			pickups.erase(node)
 			node.queue_free()
+	_offer_upgrade()
 
-func set_paused(value: bool) -> void:
-	paused = value
+func _offer_upgrade() -> void:
+	if souls < soul_target:
+		return
+	var cards = player.available_upgrades()
+	if cards.is_empty():
+		return
+	choosing_upgrade = true
+	_suspend_fight(true)
+	sfx.duck(0.35)
+	hud.show_upgrades(cards)
+
+func choose_upgrade(id: String) -> void:
+	if not choosing_upgrade or not player.available_upgrades().has(id):
+		return
+	player.apply_upgrade(id)
+	souls -= soul_target
+	soul_target += SOUL_TARGET_STEP
+	choosing_upgrade = false
+	sfx.play("swap")
+	if souls >= soul_target and not player.available_upgrades().is_empty():
+		_offer_upgrade()
+		return
+	hud.hide_upgrades()
+	_suspend_fight(false)
+	sfx.duck(1.0)
+
+func _suspend_fight(value: bool) -> void:
 	playing = not value
 	touch.reset()
+	input.take_look()
+	touch.visible = not value and (input.device == "touch" or config.get("touch", false))
 	Input.emulate_mouse_from_touch = value
 	_update_mouse()
+
+func set_paused(value: bool) -> void:
+	if over or choosing_upgrade:
+		return
+	paused = value
+	_suspend_fight(value)
 	# Dip the music while paused so the menu reads as a lull.
 	sfx.duck(0.35 if value else 1.0)
 	sfx.play("swap")
 	hud.show_sheet("Paused" if value else "", "")
 
-func end(won: bool) -> void:
+func end() -> void:
 	if over:
 		return
 	over = true
-	victory = won
-	playing = false
-	touch.reset()
+	_suspend_fight(true)
 	Engine.time_scale = time_scale
-	Input.emulate_mouse_from_touch = true
-	_update_mouse()
 	sfx.danger = 0.0
 	sfx.duck(0.5)
-	sfx.play("win" if won else "lose")
-	main.record(config.get("mode", "survival"), score)
-	hud.show_sheet("Victory!" if won else "Game over", director.summary())
+	sfx.play("lose")
+	main.record("endless_survival", score)
+	hud.show_sheet("Game over", director.summary())
 
 func _on_shift(pack: DimensionPack) -> void:
 	_apply_environment(pack)
@@ -282,7 +329,7 @@ func _on_shift(pack: DimensionPack) -> void:
 	for node in pickups:
 		for child in node.get_children():
 			child.free()
-		pack.builder.pickup(node, node.get_meta("what"))
+		_style_pickup(node, pack)
 
 func _apply_environment(pack: DimensionPack) -> void:
 	var settings = pack.environment

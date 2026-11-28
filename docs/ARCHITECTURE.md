@@ -7,11 +7,11 @@ game/
   core/          dimension-agnostic gameplay
     main.gd            entry point, menu <-> match, developer arguments
     match.gd           one play session: arena, actors, camera, pickups
-    director.gd        rules per mode: survival, shift, campaign, skirmish
+    director.gd        endless wave progression and boss spawns
     actor.gd           base for anything that moves, shoots and takes damage
-    player.gd enemy.gd twin-stick player; AI for enemies, bosses and bots
+    player.gd enemy.gd twin-stick player; AI for enemies and bosses
     projectiles.gd     every bullet, swept on the CPU, two MultiMesh draws
-    arena.gd           builds an arena from data/arenas.json
+    arena.gd           streams a procedural arena around the player
     twin_input.gd      mouse + keyboard, gamepad and touch as one twin stick
     dimensions.gd      pack registry and the live style switch
     dimension_pack.gd  one loaded pack: palette, materials, theme, feel
@@ -58,5 +58,5 @@ These were listed as open in the initial brief. The slice had to pick something 
 ## Not done yet
 
 - Play on a physical phone or tablet; frame rate on mobile GPUs is unmeasured.
-- Local multiplayer, online multiplayer (deferred), settings screen, per-dimension enemy and arena variants.
+- Cooperative multiplayer is deferred.
 - Store availability of `com.paper.plastic.pew` and signing for Android and iOS.
