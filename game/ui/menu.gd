@@ -288,18 +288,21 @@ func _layout() -> void:
 	version_credit.position = subtitle.position + Vector2(0.0, subtitle.size.y + 8.0)
 	version_credit.size = Vector2(text_width, 0.0)
 
-	play_actions.size = Vector2(minf(356.0, right - left), play_actions.get_combined_minimum_size().y)
+	var arrow_size = 56.0
+	var arrow_gap = 14.0
+	var arrow_space = 2.0 * (arrow_size + arrow_gap) if prev.visible else 0.0
+	play_actions.size = Vector2(minf(356.0, right - left - arrow_space), play_actions.get_combined_minimum_size().y)
 	play_actions.position = Vector2(centre - play_actions.size.x * 0.5, bottom - play_actions.size.y)
 	var stage_top = version_credit.position.y + version_credit.size.y + 12.0
 	var stage_bottom = play_actions.position.y - 44.0
 	desk_area = Rect2(left, stage_top, right - left, maxf(0.0, stage_bottom - stage_top))
 	desk.frame(size, desk_area)
 
-	prev.size = Vector2(56.0, 56.0)
+	prev.size = Vector2(arrow_size, arrow_size)
 	next.size = prev.size
-	var arrow_y = desk_area.get_center().y - prev.size.y * 0.5
-	prev.position = Vector2(left, arrow_y)
-	next.position = Vector2(right - next.size.x, arrow_y)
+	var arrow_y = play_actions.position.y + (go.get_combined_minimum_size().y - arrow_size) * 0.5
+	prev.position = Vector2(play_actions.position.x - arrow_size - arrow_gap, arrow_y)
+	next.position = Vector2(play_actions.position.x + play_actions.size.x + arrow_gap, arrow_y)
 	queue_redraw()
 
 func _process(_delta: float) -> void:
@@ -318,7 +321,7 @@ func _draw() -> void:
 		var at = desk.tag_point(i)
 		var width = font.get_string_size(text, HORIZONTAL_ALIGNMENT_LEFT, -1, 15).x
 		var tag = Rect2(at.x - width * 0.5 - 10.0, at.y - 13.0, width + 20.0, 26.0)
-		if not desk_area.encloses(tag) or tag.intersects(prev.get_rect()) or tag.intersects(next.get_rect()):
+		if not desk_area.encloses(tag):
 			continue
 		var box = _box(Color(pack.color("ui_bg"), 0.85 if i != desk.hovered else 1.0), false)
 		box.set_border_width_all(mini(2, int(pack.hud.border)))
