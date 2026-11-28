@@ -114,6 +114,85 @@ func check_piercing() -> void:
 	check(is_equal_approx(near.health, near.max_health - 15.0), "piercing shot hit the first enemy more than once")
 	check(is_equal_approx(far.health, far.max_health - 10.8), "piercing shot did not hit its second enemy at reduced damage")
 
+func check_enemy_roster(game: GameMatch) -> void:
+	var director = game.director
+	director.level = 0
+	for kind in game.kinds:
+		var spec: Dictionary = game.kinds[kind]
+		if not spec.look.has("badge") or spec.get("boss", false):
+			continue
+		var first: int = spec.wave
+		check(not director.wave_roster(first - 1, 60).has(kind), kind + " spawned before its debut")
+		check(director.wave_roster(first, int((4 + first * 2) * 0.7)).has(kind), kind + " was missing on its debut")
+	director.wave = 4
+	director._begin_wave()
+	check(director.queue.back() == "warden", "wave 5 did not open with The Warden")
+	director.wave = 9
+	director._begin_wave()
+	check(director.queue.back() == "foldsmith", "wave 10 did not open with The Foldsmith")
+	director.queue.clear()
+	director.state = "rest"
+
+func check_new_enemies() -> void:
+	var game = await start_combat_check([])
+	check_enemy_roster(game)
+	var director = game.director
+	director.level = 1
+	var splitter = director._spawn_enemy("splitter", Vector3(5, 0, -3))
+	splitter.die(game.player)
+	check(director.hostiles == 2 and game.actors.filter(func(actor): return actor.kind == "runner").size() == 2, "split runners were not counted in the wave")
+	for actor in game.actors.duplicate():
+		if actor.kind == "runner":
+			actor.die(null)
+	check(director.hostiles == 0, "split runners did not clear from wave accounting")
+
+	var siphon = director._spawn_enemy("siphon", Vector3(4, 0, 2)) as Enemy
+	game.drop(siphon.global_position, "soul", 7)
+	var count = game.pickups.size()
+	siphon.tactics._seek_soul(Vector3.FORWARD)
+	check(siphon.stolen_souls == 7 and game.pickups.size() == count - 1, "Siphon did not take the soul")
+	siphon.die(game.player)
+	var refund = game.pickups.any(func(pickup): return pickup.get_meta("what") == "soul" and pickup.get_meta("value") == 9)
+	check(refund, "Siphon did not refund stolen souls")
+
+	var shield = director._spawn_enemy("bulwark", Vector3(0, 0, -5)) as Enemy
+	shield.aim = Vector3.FORWARD
+	check(is_equal_approx(shield.projectile_damage(Vector3.BACK), 0.28), "Bulwark didn't block a frontal hit")
+	check(is_equal_approx(shield.projectile_damage(Vector3.FORWARD), 1.0), "Bulwark blocked a rear hit")
+	var mender = director._spawn_enemy("mender", Vector3(3, 0, -5)) as Enemy
+	shield.health = shield.max_health - 30.0
+	mender.tactics.timer = 0.0
+	mender.tactics._mend(Vector3.FORWARD)
+	check(is_equal_approx(shield.health, shield.max_health - 12.0), "Mender did not heal its wounded ally")
+
+	var bomber = director._spawn_enemy("fusebug", Vector3(3, 0, 0)) as Enemy
+	var hp = game.player.health
+	bomber.tactics._zone(bomber.global_position, 4.0, 28.0, 0.12, true)
+	bomber.die(game.player)
+	await get_tree().create_timer(0.18).timeout
+	check(game.player.health == hp, "defeated Fusebug still exploded")
+	var lobber = director._spawn_enemy("lobber", Vector3(4, 0, 0)) as Enemy
+	lobber.tactics._zone(Vector3.ZERO, 2.7, 17.0, 0.12)
+	await get_tree().create_timer(0.18).timeout
+	check(game.player.health <= hp - 17.0, "Lobber's marked area did not deal damage")
+
+func check_enemy_reflection() -> void:
+	var game = await start_combat_check([])
+	var wall = StaticBody3D.new()
+	var box = CollisionShape3D.new()
+	box.shape = BoxShape3D.new()
+	box.shape.size = Vector3(0.4, 2.0, 3.0)
+	wall.add_child(box)
+	wall.position = Vector3(-4, 1, -4)
+	game.add_child(wall)
+	var shooter = game.spawn("ricochet", Vector3(-3, 0, -4), GameMatch.ENEMY_TEAM)
+	shooter.speed = 0.0
+	await get_tree().physics_frame
+	game.projectiles.spawn(Vector3(-3, Actor.MUZZLE_HEIGHT, -4), Vector3.LEFT, game.weapons.enemy_bounce, shooter)
+	await get_tree().create_timer(0.12).timeout
+	var shots = game.projectiles.shots.filter(func(shot): return shot.shooter == shooter)
+	check(shots.size() == 1 and shots[0].heading.x > 0.9 and shots[0].bounces == 0, "bank shot did not reflect once")
+
 func run() -> void:
 	var dimensions: Dimensions = main.dimensions
 	check(dimensions.packs.size() >= 3, "expected at least three dimension packs")
@@ -188,6 +267,8 @@ func run() -> void:
 	await check_elemental_arsenal()
 	await check_companions()
 	await check_piercing()
+	await check_new_enemies()
+	await check_enemy_reflection()
 
 	# Verify that the normal survival entry starts and continues its waves.
 	main.start({"dimension": dimensions.packs[0].id})
@@ -214,7 +295,7 @@ func run() -> void:
 	await get_tree().process_frame
 	check(is_instance_valid(main.menu), "menu did not open")
 	if failures.is_empty():
-		print("SMOKE PASS: %d dimensions, endless survival, soul pickups and upgrades" % dimensions.packs.size())
+		print("SMOKE PASS: %d dimensions, endless survival, soul pickups, upgrades and enemy tactics" % dimensions.packs.size())
 	main.sfx.stop_all()
 	await get_tree().create_timer(0.2).timeout
 	get_tree().quit(0 if failures.is_empty() else 1)

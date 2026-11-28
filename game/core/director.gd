@@ -82,7 +82,8 @@ func wave_roster(number: int, budget: int) -> Array[String]:
 			break
 		var kind: String = affordable.pick_random()
 		budget -= int(game.kinds[kind].cost)
-		roster.push_front(kind)
+		roster.append(kind)
+	roster.reverse()
 	return roster
 
 func _spawn_enemy(kind: String, at: Vector3) -> Actor:
