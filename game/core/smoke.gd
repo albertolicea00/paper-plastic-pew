@@ -274,13 +274,17 @@ func run() -> void:
 	# Start from the main menu and verify that waves advance.
 	main.show_menu()
 	await get_tree().process_frame
-	check(main.menu.subtitle.text == MainMenu.SUBTITLE, "main menu is missing its subtitle")
+	check(main.menu.desk_area.size.y > 0.0 and main.menu.desk_area.end.y < main.menu.play_actions.position.y, "main menu has no room for its desk")
+	var previous_subtitle: String = main.menu.subtitle.text
 	check(not main.app_version.is_empty() and main.menu.version_credit.text.begins_with("v%s" % main.app_version), "main menu is missing its version")
-	main.menu._choose(1)
+	var next_pack = (main.menu.pick + 1) % dimensions.packs.size()
+	main.menu._choose(next_pack)
+	var pack: DimensionPack = dimensions.packs[next_pack]
+	check(main.menu.subtitle.text != previous_subtitle and main.menu.subtitle.text == "%s: %s" % [pack.title, pack.tagline], "subtitle did not follow the selected dimension")
 	main.menu.go.pressed.emit()
 	await get_tree().process_frame
 	game = main.game
-	check(dimensions.active == dimensions.packs[1], "Start did not use the selected dimension")
+	check(dimensions.active == pack, "Start did not use the selected dimension")
 	check(game.player.build.picks == 0 and game.souls == 0, "a new match inherited upgrades")
 	game.director.timer = 0.0
 	for i in 3:

@@ -171,10 +171,12 @@ func _to_canvas(point: Vector3) -> Vector2:
 
 ## Spot on the desk just in front of an object, for its name tag.
 func tag_point(index: int) -> Vector2:
-	return _to_canvas(slot(index) + Vector3(0, 0, 1.25))
+	return _to_canvas(objects[index].global_position + Vector3(0, 0, 1.25))
 
 ## Index of the object under a menu-space position, or -1.
 func pick(at: Vector2) -> int:
+	if not settled or not open_area.has_point(at):
+		return -1
 	var best = -1
 	var best_gap = 1e9
 	for i in objects.size():
