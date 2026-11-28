@@ -70,6 +70,7 @@ func show_upgrades(cards: Array) -> void:
 	column.add_theme_constant_override("separation", 18)
 	panel.add_child(column)
 	_upgrade_label(column, "Choose an upgrade", 38 if not compact else 30, pack.color("ui_fg"))
+	_upgrade_label(column, "Pick %d / %d" % [game.player.build.picks + 1, RunBuild.LIMIT], 16, pack.color("ui_accent"))
 	var row = BoxContainer.new()
 	row.vertical = compact
 	row.add_theme_constant_override("separation", 14)
@@ -77,7 +78,7 @@ func show_upgrades(cards: Array) -> void:
 	var buttons: Array[Button] = []
 	for id in cards:
 		var button = Button.new()
-		button.custom_minimum_size = Vector2(minf(300, available_width - 64) if compact else 222, 92 if compact else 154)
+		button.custom_minimum_size = Vector2(minf(300, available_width - 64) if compact else 232, 96 if compact else 154)
 		button.mouse_default_cursor_shape = Control.CURSOR_POINTING_HAND
 		var fill = pack.color("ui_bg").lightened(0.08)
 		button.add_theme_stylebox_override("normal", _box(pack, fill))
@@ -98,10 +99,16 @@ func show_upgrades(cards: Array) -> void:
 		content.add_theme_constant_override("separation", 5)
 		button.add_child(content)
 		content.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
-		var rank: int = game.player.upgrades.get(id, 0) + 1
-		_upgrade_label(content, "Rank %d / %d" % [rank, Player.UPGRADES[id].cap], 16, pack.color("ui_accent"))
-		_upgrade_label(content, Player.UPGRADES[id].name, 25, pack.color("ui_fg"))
-		_upgrade_label(content, game.player.upgrade_effect(id), 17, pack.color("ui_fg"))
+		var build = game.player.build
+		var card: Dictionary = RunBuild.CARDS[id]
+		var caption = "Rank %d / %d" % [build.rank(id) + 1, build.cap(id)]
+		if card.has("requires"):
+			caption = "Fusion"
+		elif card.has("family"):
+			caption = "%s   ·   %s" % [card.family, caption]
+		_upgrade_label(content, caption, 15, pack.color("ui_accent"))
+		_upgrade_label(content, card.name, 24, pack.color("ui_fg"))
+		_upgrade_label(content, build.preview(id), 16, pack.color("ui_fg"))
 
 	for i in buttons.size():
 		var before = buttons[posmod(i - 1, buttons.size())]
@@ -299,10 +306,10 @@ func _draw() -> void:
 	_text(Vector2(left + 14, top + 25), "%d" % ceilf(player.health), 20, fg, HORIZONTAL_ALIGNMENT_LEFT, 6)
 	_panel(Rect2(left, top + 46, 210, 44), pack.color("ui_bg"), -1.0)
 	_text(Vector2(left + 14, top + 77), pack.label(player.weapon_id, game.weapons[player.weapon_id].name), 22, accent, HORIZONTAL_ALIGNMENT_LEFT, 0, 182.0)
-	_bar(Rect2(left, top + 98, 120, 14), 1.0 - player.dash_wait / Player.DASH_COOLDOWN, accent)
+	_bar(Rect2(left, top + 98, 120, 14), 1.0 - player.dash_wait / player.dash_cooldown, accent)
 	var soul_color = pack.color("pickup_soul")
-	var maxed = player.available_upgrades().is_empty()
-	var progress = "Fully upgraded" if maxed else "Souls  %d / %d" % [mini(game.souls, game.soul_target), game.soul_target]
+	var maxed = player.build.picks >= RunBuild.LIMIT
+	var progress = "Build complete" if maxed else "Souls  %d / %d" % [mini(game.souls, game.soul_target), game.soul_target]
 	_panel(Rect2(left, top + 124, 200, 52), pack.color("ui_bg"), 0.0)
 	_text(Vector2(left + 14, top + 149), progress, 19, fg, HORIZONTAL_ALIGNMENT_LEFT, 0, 172.0)
 	var fill = 172.0 if maxed else 172.0 * clampf(float(game.souls) / game.soul_target, 0.0, 1.0)

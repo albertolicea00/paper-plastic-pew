@@ -56,13 +56,23 @@ func run() -> void:
 	game.drop(game.player.position, "soul", 26)
 	await get_tree().process_frame
 	await get_tree().process_frame
-	game.choose_upgrade("spread")
-	check(game.choosing_upgrade and game.player.blaster.pellets == 3, "overflow did not open the next selection")
-	check(not game.player.available_upgrades().has("spread"), "a capped card was still available")
-	game.choose_upgrade("rate")
-	check(game.choosing_upgrade and is_equal_approx(game.player.blaster.rate, 6.5), "rapid fire did not change the rate")
-	game.choose_upgrade("size")
-	check(game.playing and float(game.player.blaster.get("size", 1.0)) > 1.0, "bigger shots did not grow")
+	var offered: Array = game.offered_upgrades.duplicate()
+	check(offered.size() == 3 and offered[0] != offered[1] and offered[0] != offered[2] and offered[1] != offered[2], "draft repeated a card")
+	game.choose_upgrade("unknown")
+	check(game.choosing_upgrade and game.souls == 30, "an invalid card consumed souls")
+	game.choose_upgrade(offered[0])
+	check(game.choosing_upgrade and game.soul_target == 10, "overflow did not open the next draft")
+	while game.choosing_upgrade:
+		game.choose_upgrade(game.offered_upgrades[0])
+	while game.player.build.can_take("spread"):
+		game.player.apply_upgrade("spread")
+	check(int(game.player.blaster.pellets) == 3, "spread cap did not yield three shots")
+	if game.player.build.rank("rate") == 0:
+		game.player.apply_upgrade("rate")
+	check(float(game.player.blaster.rate) >= 6.5, "rapid fire did not change the rate")
+	if game.player.build.rank("size") == 0:
+		game.player.apply_upgrade("size")
+	check(float(game.player.blaster.get("size", 1.0)) > 1.0, "bigger shots did not grow")
 	check(float(game.weapons.blaster.rate) == 5.0 and int(game.weapons.blaster.pellets) == 1, "player upgraded the shared weapon data")
 
 	# This shot misses a grunt's centerline but clips it with the larger projectile.
@@ -78,7 +88,7 @@ func run() -> void:
 	main.start({"dimension": dimensions.packs[0].id})
 	await get_tree().process_frame
 	game = main.game
-	check(game.player.upgrades.is_empty() and game.souls == 0, "a new match inherited upgrades")
+	check(game.player.build.picks == 0 and game.souls == 0, "a new match inherited upgrades")
 	game.director.timer = 0.0
 	for i in 3:
 		await get_tree().physics_frame

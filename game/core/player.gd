@@ -5,15 +5,9 @@ extends Actor
 const DASH_SPEED = 22.0
 const DASH_TIME = 0.16
 const DASH_COOLDOWN = 1.1
-const UPGRADES = {
-	"size": {"name":	"Bigger Shots",	"cap": 4},
-	"rate": {"name":	"Rapid Fire",	"cap": 4},
-	"spread": {"name":	"Spread Shot",	"cap": 2},
-}
-const SIZE_STEP = 0.35
-const RATE_STEP = 1.5
-
-var upgrades: Dictionary = {}
+var build = RunBuild.new()
+var dash_cooldown = DASH_COOLDOWN
+var soul_reach = 1.3
 var blaster: Dictionary
 var dash_left = 0.0
 var dash_wait = 0.0
@@ -26,32 +20,33 @@ func _ready() -> void:
 func firing_weapon() -> Dictionary:
 	return blaster
 
-func available_upgrades() -> Array:
-	return UPGRADES.keys().filter(func(id): return upgrades.get(id, 0) < UPGRADES[id].cap)
-
-func upgrade_effect(id: String) -> String:
-	var next: int = upgrades.get(id, 0) + 1
+func apply_upgrade(id: String) -> bool:
+	if not build.take(id):
+		return false
+	var value = build.value(id)
 	match id:
 		"size":
-			return "%d%% wider shots" % roundi(SIZE_STEP * next * 100.0)
+			blaster.size = 1.0 + value / 100.0
+			blaster.hit_radius = 0.13 + value * 0.0026
 		"rate":
-			return "%.1f shots / sec" % (float(game.weapons[weapon_id].rate) + RATE_STEP * next)
+			blaster.rate = value
 		"spread":
-			return "%d shots in a fan" % (next + 1)
-	return ""
-
-func apply_upgrade(id: String) -> void:
-	var rank: int = upgrades.get(id, 0) + 1
-	upgrades[id] = rank
-	match id:
-		"size":
-			blaster.size = 1.0 + SIZE_STEP * rank
-			blaster.hit_radius = 0.13 + SIZE_STEP * rank * 0.26
-		"rate":
-			blaster.rate = float(game.weapons[weapon_id].rate) + RATE_STEP * rank
-		"spread":
-			blaster.pellets = rank + 1
+			blaster.pellets = int(value)
 			blaster.fan_step = 12.0
+		"force":
+			blaster.damage = value
+		"pierce":
+			blaster.pierce = int(value)
+		"vigor":
+			max_health = float(spec.health) + value
+			heal(20.0)
+		"dash":
+			dash_cooldown = value
+		"magnet":
+			soul_reach = value
+		"haste":
+			speed = value
+	return true
 
 func think(delta: float) -> void:
 	dash_wait = maxf(0.0, dash_wait - delta)
@@ -83,7 +78,7 @@ func think(delta: float) -> void:
 		dashing = Input.is_action_just_pressed("dash")
 	if dashing and dash_wait <= 0.0:
 		dash_left = DASH_TIME
-		dash_wait = DASH_COOLDOWN
+		dash_wait = dash_cooldown
 		dash_dir = move.normalized() if move.length_squared() > 0.04 else aim
 		shield = maxf(shield, DASH_TIME + 0.08)
 		rig.dash = 1.0

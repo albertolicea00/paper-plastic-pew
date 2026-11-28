@@ -17,7 +17,6 @@ func _ready() -> void:
 	wide_cast.enabled = false
 	wide_cast.shape = wide_shape
 	wide_cast.collision_mask = 3
-	wide_cast.add_exception(game.player)
 	add_child(wide_cast)
 	add_to_group(Dimensions.REBUILT)
 	for key in KEYS:
@@ -43,6 +42,7 @@ func spawn(origin: Vector3, heading: Vector3, weapon: Dictionary, shooter: Actor
 	shots.append({
 		"at": origin, "heading": heading.normalized(), "speed": float(weapon.speed), "damage": float(weapon.damage) * shooter.damage_scale,
 		"life": float(weapon.range) / float(weapon.speed), "team": shooter.team, "shooter": shooter,
+		"pierce": int(weapon.get("pierce", 0)), "passed": [],
 		"radius": float(weapon.get("hit_radius", 0.0)),
 		"splash": float(weapon.get("splash", 0.0)), "size": float(weapon.get("size", 1.0)), "hostile": 0 if shooter.team == game.player.team else 1 })
 
@@ -54,12 +54,7 @@ func _physics_process(delta: float) -> void:
 	for shot in shots:
 		shot.life -= delta
 		var to: Vector3 = shot.at + shot.heading * shot.speed * delta
-		var hit = _wide_hit(shot, to) if shot.radius > 0.0 else _ray_hit(space, shot, to)
-		var victim = hit.get("collider")
-		if victim is Actor and victim.team == shot.team:
-			hit = {}
-		if not hit.is_empty():
-			_land(shot, hit.position, victim)
+		if _resolve_path(space, shot, to):
 			continue
 		shot.at = to
 		if shot.life <= 0.0:
@@ -69,16 +64,42 @@ func _physics_process(delta: float) -> void:
 		kept.append(shot)
 	shots = kept
 
-func _ray_hit(space: PhysicsDirectSpaceState3D, shot: Dictionary, to: Vector3) -> Dictionary:
-	var query = PhysicsRayQueryParameters3D.create(shot.at, to, 3)
+# Return true when an impact consumes the shot. Sweep again with already-hit
+# bodies excluded so a piercing shot can hit multiple targets in one tick.
+func _resolve_path(space: PhysicsDirectSpaceState3D, shot: Dictionary, to: Vector3) -> bool:
+	var excluded: Array[RID] = []
+	excluded.assign(shot.passed)
 	if is_instance_valid(shot.shooter):
-		query.exclude = [shot.shooter.get_rid()]
+		excluded.append(shot.shooter.get_rid())
+	while true:
+		var hit = _wide_hit(shot, to, excluded) if shot.radius > 0.0 else _ray_hit(space, shot, to, excluded)
+		if hit.is_empty():
+			return false
+		var victim = hit.collider
+		if victim is Actor and (not victim.alive or victim.team == shot.team):
+			excluded.append(victim.get_rid())
+			continue
+		_land(shot, hit.position, victim)
+		if not victim is Actor or shot.pierce <= 0:
+			return true
+		shot.pierce -= 1
+		shot.damage *= 0.72
+		var rid: RID = victim.get_rid()
+		shot.passed.append(rid)
+		excluded.append(rid)
+	return false
+
+func _ray_hit(space: PhysicsDirectSpaceState3D, shot: Dictionary, to: Vector3, excluded: Array[RID]) -> Dictionary:
+	var query = PhysicsRayQueryParameters3D.create(shot.at, to, 3, excluded)
 	return space.intersect_ray(query)
 
-func _wide_hit(shot: Dictionary, to: Vector3) -> Dictionary:
+func _wide_hit(shot: Dictionary, to: Vector3, excluded: Array[RID]) -> Dictionary:
 	wide_shape.radius = shot.radius
 	wide_cast.global_position = shot.at
 	wide_cast.target_position = to - shot.at
+	wide_cast.clear_exceptions()
+	for rid in excluded:
+		wide_cast.add_exception_rid(rid)
 	wide_cast.force_shapecast_update()
 	var hit: Dictionary = {}
 	for index in wide_cast.get_collision_count():

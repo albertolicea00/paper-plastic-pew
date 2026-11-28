@@ -25,6 +25,7 @@ var playing = false
 var paused = false
 var over = false
 var choosing_upgrade = false
+var offered_upgrades: Array = []
 var souls = 0
 var soul_target = FIRST_SOUL_TARGET
 var autopilot = false
@@ -158,7 +159,7 @@ func _on_died(actor: Actor, killer: Actor) -> void:
 		vfx.hitstop(3.0 if actor.is_boss() else 1.0)
 		vfx.impact(0.5)
 		if actor.team == ENEMY_TEAM:
-			if not player.available_upgrades().is_empty():
+			if player.build.picks < RunBuild.LIMIT:
 				drop(actor.global_position, "soul", int(actor.spec.get("souls", 1)))
 			if randf() < 0.09:
 				drop(actor.global_position + Vector3(0.65, 0, 0), "health")
@@ -250,9 +251,10 @@ func _process(delta: float) -> void:
 		var life: float = node.get_meta("life") - delta
 		node.set_meta("life", life)
 		node.visible = life > 3.0 or fmod(life, 0.3) > 0.12
-		var taken = player.alive and node.position.distance_to(player.global_position + Vector3(0, 0.6, 0)) < 1.3
+		var what: String = node.get_meta("what")
+		var reach = player.soul_reach if what == "soul" else 1.3
+		var taken = player.alive and node.position.distance_to(player.global_position + Vector3(0, 0.6, 0)) < reach
 		if taken:
-			var what: String = node.get_meta("what")
 			if what == "health":
 				player.heal(30.0)
 			else:
@@ -267,23 +269,23 @@ func _process(delta: float) -> void:
 func _offer_upgrade() -> void:
 	if souls < soul_target:
 		return
-	var cards = player.available_upgrades()
-	if cards.is_empty():
+	offered_upgrades = player.build.draft()
+	if offered_upgrades.is_empty():
 		return
 	choosing_upgrade = true
 	_suspend_fight(true)
 	sfx.duck(0.35)
-	hud.show_upgrades(cards)
+	hud.show_upgrades(offered_upgrades)
 
 func choose_upgrade(id: String) -> void:
-	if not choosing_upgrade or not player.available_upgrades().has(id):
+	if not choosing_upgrade or not offered_upgrades.has(id) or not player.apply_upgrade(id):
 		return
-	player.apply_upgrade(id)
+	offered_upgrades.clear()
 	souls -= soul_target
 	soul_target += SOUL_TARGET_STEP
 	choosing_upgrade = false
 	sfx.play("swap")
-	if souls >= soul_target and not player.available_upgrades().is_empty():
+	if souls >= soul_target and player.build.picks < RunBuild.LIMIT:
 		_offer_upgrade()
 		return
 	hud.hide_upgrades()
