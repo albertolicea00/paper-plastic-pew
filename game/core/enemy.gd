@@ -8,6 +8,7 @@ var burn_damage = 0.0
 var chill_left = 0.0
 var chill_fraction = 0.0
 var thermal_wait = 0.0
+var kunai_wait = 0.0
 var target: Actor
 var prefer_range = 8.0
 var _retarget = 0.0
@@ -32,6 +33,7 @@ func chill(fraction: float) -> void:
 func _tick_status(delta: float) -> void:
 	chill_left = maxf(0.0, chill_left - delta)
 	thermal_wait = maxf(0.0, thermal_wait - delta)
+	kunai_wait = maxf(0.0, kunai_wait - delta)
 	if burn_left > 0.0:
 		burn_tick -= minf(delta, burn_left)
 		burn_left = maxf(0.0, burn_left - delta)

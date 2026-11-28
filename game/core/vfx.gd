@@ -92,6 +92,8 @@ func _process(delta: float) -> void:
 		return
 	trauma = move_toward(trauma, 0.0, delta * 2.2)
 	impact_level = move_toward(impact_level, 0.0, delta * 3.0)
+	var centre = game.player.global_position
+	cloud.global_position = centre
 	var count = 0
 	var kept: Array[Dictionary] = []
 	for particle in particles:
@@ -104,7 +106,7 @@ func _process(delta: float) -> void:
 			particle.at.y = 0.05
 			particle.velocity *= 0.5
 		var extent = particle.size * minf(1.0, particle.life * 5.0)
-		cloud.multimesh.set_instance_transform(count, Transform3D(Basis.from_euler(Vector3(particle.spin, particle.spin * 0.5, 0)).scaled(Vector3.ONE * extent), particle.at))
+		cloud.multimesh.set_instance_transform(count, Transform3D(Basis.from_euler(Vector3(particle.spin, particle.spin * 0.5, 0)).scaled(Vector3.ONE * extent), particle.at - centre))
 		cloud.multimesh.set_instance_color(count, particle.color)
 		count += 1
 		kept.append(particle)

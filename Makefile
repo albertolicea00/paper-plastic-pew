@@ -29,6 +29,7 @@ MACOS_ZIP := builds/macos/paper-plastic-pew.zip
 MACOS_DMG := builds/macos/paper-plastic-pew-v$(VERSION)-$(VERSION_CODE)-release.dmg
 WINDOWS_EXE := builds/windows/paper-plastic-pew-v$(VERSION)-$(VERSION_CODE)-release.exe
 DIMENSION ?= anime
+CAPTURE_NAME ?= $(DIMENSION)
 CAPTURE_ARGS ?=
 VIEW ?= top
 
@@ -72,7 +73,7 @@ check:
 
 capture:
 	mkdir -p builds/captures
-	"$(GODOT_BIN)" --path "$(PROJECT)" --resolution 1280x720 -- --capture="$(CURDIR)/builds/captures/$(DIMENSION).png" \
+	"$(GODOT_BIN)" --path "$(PROJECT)" --resolution 1280x720 -- --capture="$(CURDIR)/builds/captures/$(CAPTURE_NAME).png" \
 	  --dimension=$(DIMENSION) --play --view=$(VIEW) --mute --capture-after=7 $(CAPTURE_ARGS)
 
 captures:

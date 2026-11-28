@@ -70,7 +70,11 @@ func show_upgrades(cards: Array) -> void:
 	column.add_theme_constant_override("separation", 18)
 	panel.add_child(column)
 	_upgrade_label(column, "Choose an upgrade", 38 if not compact else 30, pack.color("ui_fg"))
-	_upgrade_label(column, "Pick %d / %d" % [game.player.build.picks + 1, RunBuild.LIMIT], 16, pack.color("ui_accent"))
+	var build = game.player.build
+	_upgrade_label(column, "Pick %d / %d" % [build.picks + 1, RunBuild.LIMIT], 16, pack.color("ui_accent"))
+	if build.picks > 0:
+		var slots = "Families %d / %d    ·    Fusions %d / %d" % [build.families, RunBuild.FAMILY_LIMIT, build.fusions, RunBuild.FUSION_LIMIT]
+		_upgrade_label(column, slots, 15, pack.color("ui_fg"))
 	var row = BoxContainer.new()
 	row.vertical = compact
 	row.add_theme_constant_override("separation", 14)
@@ -99,16 +103,19 @@ func show_upgrades(cards: Array) -> void:
 		content.add_theme_constant_override("separation", 5)
 		button.add_child(content)
 		content.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
-		var build = game.player.build
+		content.offset_left = 12
+		content.offset_right = -12
 		var card: Dictionary = RunBuild.CARDS[id]
 		var caption = "Rank %d / %d" % [build.rank(id) + 1, build.cap(id)]
 		if card.has("requires"):
-			caption = "Fusion"
+			var source = card.requires.keys().map(func(key): return RunBuild.CARDS[key].family)
+			caption = "Fusion · " + " + ".join(source)
 		elif card.has("family"):
 			caption = "%s   ·   %s" % [card.family, caption]
 		_upgrade_label(content, caption, 15, pack.color("ui_accent"))
 		_upgrade_label(content, card.name, 24, pack.color("ui_fg"))
-		_upgrade_label(content, build.preview(id), 16, pack.color("ui_fg"))
+		var detail = _upgrade_label(content, build.preview(id), 16, pack.color("ui_fg"))
+		detail.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 
 	for i in buttons.size():
 		var before = buttons[posmod(i - 1, buttons.size())]
@@ -127,7 +134,7 @@ func hide_upgrades() -> void:
 		upgrade_overlay.queue_free()
 		upgrade_overlay = null
 
-func _upgrade_label(parent: Control, text: String, text_size: int, color: Color) -> void:
+func _upgrade_label(parent: Control, text: String, text_size: int, color: Color) -> Label:
 	var label = Label.new()
 	label.text = _case(text)
 	label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
@@ -136,6 +143,7 @@ func _upgrade_label(parent: Control, text: String, text_size: int, color: Color)
 	label.add_theme_font_size_override("font_size", text_size)
 	label.add_theme_color_override("font_color", color)
 	parent.add_child(label)
+	return label
 
 func _info(which: String) -> void:
 	var screen = InfoScreen.new()

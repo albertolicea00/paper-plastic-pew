@@ -14,6 +14,106 @@ func check(condition: bool, message: String) -> void:
 		failures.append(message)
 		print("SMOKE FAIL: ", message)
 
+func check_build_limits() -> void:
+	var build = RunBuild.new()
+	check(build.draft() == RunBuild.OPENING, "opening draft omitted a blaster card")
+	check(not build.take("thermal"), "fusion unlocked without prerequisites")
+	for id in ["ember", "frost", "arc"]:
+		for i in 2:
+			check(build.take(id), "failed to rank an available family")
+	check(build.families == 3 and not build.take("bird"), "a fourth family was accepted")
+	check(build.draft().any(func(id): return RunBuild.CARDS[id].has("requires")), "eligible fusion was missing")
+	check(build.take("thermal") and build.take("wildfire"), "qualified fusions were not accepted")
+
+	var fusion_build = RunBuild.new()
+	for id in ["frost", "bird", "kunai"]:
+		for i in 2:
+			fusion_build.take(id)
+	check(fusion_build.take("ice_blades") and fusion_build.take("feather_guard"), "companion fusions were not accepted")
+	check(not fusion_build.take("ice_blades"), "a rank-one fusion was repeated")
+
+	var test_build = RunBuild.new()
+	while test_build.picks < RunBuild.LIMIT:
+		var options = test_build.draft()
+		if options.is_empty():
+			check(false, "draft ran out before reaching the run cap")
+			return
+		test_build.take(options[0])
+	check(test_build.draft().is_empty() and not test_build.take("haste"), "build exceeded the run cap")
+	# The current fusion graph admits at most two pairs for any three families.
+	check(build.fusions == RunBuild.FUSION_LIMIT, "fusion limit does not match taken fusions")
+
+func start_combat_check(ids: Array) -> GameMatch:
+	main.start({"dimension": main.dimensions.packs[0].id})
+	await get_tree().process_frame
+	var game: GameMatch = main.game
+	game.director.timer = 300.0
+	game.soul_target = 10000
+	for id in ids:
+		game.player.apply_upgrade(id)
+	return game
+
+func stationary_target(game: GameMatch, at: Vector3) -> Enemy:
+	var target = game.spawn("tank", at, GameMatch.ENEMY_TEAM) as Enemy
+	target.speed = 0.0
+	return target
+
+func check_elemental_arsenal() -> void:
+	var game = await start_combat_check(["ember", "ember", "frost", "frost", "arc", "arc", "thermal", "wildfire"])
+	var near = stationary_target(game, Vector3(2.0, 0.0, -4.0))
+	var next = stationary_target(game, Vector3(3.5, 0.0, -4.0))
+	var far = stationary_target(game, Vector3(6.8, 0.0, -4.0))
+	await get_tree().physics_frame
+	var arsenal: Arsenal = game.player.arsenal
+	for i in 3:
+		check(arsenal.next_volley().is_empty(), "arc charged before the fourth volley")
+	var charged = arsenal.next_volley()
+	check(charged.get("arc", false), "fourth volley didn't enable arc")
+	arsenal.blaster_hit(near, 20.0, {})
+	check(near.chill_left > 0.0 and near.burn_left > 0.0, "ink did not apply both statuses")
+	arsenal.blaster_hit(near, 20.0, charged)
+	check(not charged.arc and is_equal_approx(next.health, next.max_health - 26.0), "arc and thermal fusion did not combine")
+	check(is_equal_approx(far.health, far.max_health - 8.0) and far.burn_left > 0.0, "Wildfire did not ignite the last arc target")
+	arsenal.blaster_hit(near, 20.0, charged)
+	check(is_equal_approx(next.health, next.max_health - 26.0), "the same volley triggered arc or thermal twice")
+	await get_tree().create_timer(0.58).timeout
+	check(is_equal_approx(far.health, far.max_health - 12.0), "burn did not tick")
+
+func check_companions() -> void:
+	var game = await start_combat_check(["frost", "frost", "kunai", "kunai", "bird", "bird", "ice_blades", "feather_guard"])
+	var arsenal: Arsenal = game.player.arsenal
+	var angle = arsenal.blade_phase
+	var chilled = stationary_target(game, Vector3(cos(angle), 0, sin(angle)) * Arsenal.ORBIT_RADIUS)
+	chilled.chill(0.3)
+	await get_tree().physics_frame
+	await get_tree().physics_frame
+	check(arsenal.blades.size() == 2 and chilled.health <= chilled.max_health - 15.59, "second blade or chilled blade hit failed")
+	chilled.die(null)
+	var victim = stationary_target(game, Vector3(0.0, 0.0, -4.8))
+	victim.health = 20.0
+	var near = stationary_target(game, Vector3(0.0, 0.0, 1.2))
+	arsenal.bird_target = victim
+	await get_tree().create_timer(0.55).timeout
+	check(is_instance_valid(arsenal.bird) and not victim.alive, "Inkwing did not land its swoop")
+	check(is_equal_approx(near.health, near.max_health - 10.0), "Feather Guard did not pulse around the player")
+
+	game = await start_combat_check(["arc", "arc", "bird", "bird", "stormwing"])
+	victim = stationary_target(game, Vector3(0.0, 0.0, -3.0))
+	near = stationary_target(game, Vector3(1.5, 0.0, -3.0))
+	await get_tree().physics_frame
+	game.player.arsenal._bird_hit(victim)
+	check(is_equal_approx(near.health, near.max_health - 10.4), "Stormwing did not chain from the bird hit")
+
+func check_piercing() -> void:
+	var game = await start_combat_check(["pierce", "force"])
+	var near = stationary_target(game, Vector3(0.0, 0.0, -2.0))
+	var far = stationary_target(game, Vector3(0.0, 0.0, -4.0))
+	await get_tree().physics_frame
+	game.projectiles.spawn(Vector3(0, Actor.MUZZLE_HEIGHT, 0), Vector3.FORWARD, game.player.blaster, game.player)
+	await get_tree().create_timer(0.26).timeout
+	check(is_equal_approx(near.health, near.max_health - 15.0), "piercing shot hit the first enemy more than once")
+	check(is_equal_approx(far.health, far.max_health - 10.8), "piercing shot did not hit its second enemy at reduced damage")
+
 func run() -> void:
 	var dimensions: Dimensions = main.dimensions
 	check(dimensions.packs.size() >= 3, "expected at least three dimension packs")
@@ -83,6 +183,11 @@ func run() -> void:
 	await get_tree().create_timer(0.3).timeout
 	check(target.health < target.max_health, "wide projectile missed an enemy in its expanded hit area")
 	target.die(game.player)
+
+	check_build_limits()
+	await check_elemental_arsenal()
+	await check_companions()
+	await check_piercing()
 
 	# Verify that the normal survival entry starts and continues its waves.
 	main.start({"dimension": dimensions.packs[0].id})

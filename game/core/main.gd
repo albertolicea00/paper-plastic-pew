@@ -123,6 +123,10 @@ func _save() -> void:
 
 func _preview_upgrade_cards() -> void:
 	var preview = game
+	if options.get("capture-upgrades") == "arsenal":
+		for family in ["frost", "bird", "kunai"]:
+			for i in 2:
+				preview.player.apply_upgrade(family)
 	await get_tree().create_timer(2.8).timeout
 	if is_instance_valid(preview) and preview == game:
 		preview.drop(preview.player.position, "soul", GameMatch.FIRST_SOUL_TARGET)

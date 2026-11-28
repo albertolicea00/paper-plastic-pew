@@ -18,9 +18,14 @@ const CARDS = {
 	"haste": {"name": "Light Foot", "values": [8.1, 8.7], "text": "%.1f m/s movement speed"},
 	"ember": {"name": "Ember Ink", "family": "Fire", "values": [6, 8, 10], "text": "Burns for %d damage / sec"},
 	"frost": {"name": "Frost Ink", "family": "Ice", "values": [15, 30, 45], "text": "Slows enemies by %d%%"},
-	"arc": {"name": "Arc Ink", "family": "Lightning", "values": [1, 2, 3], "text": "Chains to %d extra targets"},
+	"arc": {"name": "Arc Ink", "family": "Lightning", "values": [1, 2, 3], "text": "Every 4th volley chains to %d"},
+	"bird": {"name": "Inkwing", "family": "Familiar", "values": [20, 26, 32], "intervals": [2.4, 1.9, 1.4], "text": "%d damage · %.1f s recharge"},
+	"kunai": {"name": "Orbiting Kunai", "family": "Blades", "values": [1, 2, 3], "text": "%d orbiting blades"},
 	"thermal": {"name": "Thermal Shock", "requires": {"ember": 2, "frost": 2}, "values": [18], "text": "Hits on chilled foes burst"},
 	"wildfire": {"name": "Wildfire", "requires": {"ember": 2, "arc": 2}, "values": [1], "text": "Arc hits spread your burn"},
+	"ice_blades": {"name": "Ice Blades", "requires": {"frost": 2, "kunai": 2}, "values": [1.3], "text": "Blades chill and hit chilled foes harder"},
+	"stormwing": {"name": "Stormwing", "requires": {"arc": 2, "bird": 2}, "values": [0.4], "text": "Inkwing hits launch an arc"},
+	"feather_guard": {"name": "Feather Guard", "requires": {"bird": 2, "kunai": 2}, "values": [5], "text": "Inkwing kills trigger a blade pulse"},
 }
 
 var ranks: Dictionary = {}
@@ -39,7 +44,12 @@ func value(id: String) -> float:
 
 func preview(id: String) -> String:
 	var card: Dictionary = CARDS[id]
-	return card.text if card.has("requires") else card.text % card.values[rank(id)]
+	if card.has("requires"):
+		return card.text
+	var at = rank(id)
+	if card.has("intervals"):
+		return card.text % [card.values[at], card.intervals[at]]
+	return card.text % card.values[at]
 
 func can_take(id: String) -> bool:
 	if picks >= LIMIT or not CARDS.has(id) or rank(id) >= cap(id):
