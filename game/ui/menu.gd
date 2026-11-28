@@ -303,28 +303,3 @@ func _layout() -> void:
 	var arrow_y = play_actions.position.y + (go.get_combined_minimum_size().y - arrow_size) * 0.5
 	prev.position = Vector2(play_actions.position.x - arrow_size - arrow_gap, arrow_y)
 	next.position = Vector2(play_actions.position.x + play_actions.size.x + arrow_gap, arrow_y)
-	queue_redraw()
-
-func _process(_delta: float) -> void:
-	queue_redraw()
-
-# Name tags under the objects still lying on the desk.
-func _draw() -> void:
-	if desk == null or desk.objects.size() != packs.size() or not desk.settled:
-		return
-	var pack = _pack()
-	var font = _font()
-	for i in packs.size():
-		if i == pick:
-			continue
-		var text = _case(packs[i].title)
-		var at = desk.tag_point(i)
-		var width = font.get_string_size(text, HORIZONTAL_ALIGNMENT_LEFT, -1, 15).x
-		var tag = Rect2(at.x - width * 0.5 - 10.0, at.y - 13.0, width + 20.0, 26.0)
-		if not desk_area.encloses(tag):
-			continue
-		var box = _box(Color(pack.color("ui_bg"), 0.85 if i != desk.hovered else 1.0), false)
-		box.set_border_width_all(mini(2, int(pack.hud.border)))
-		box.set_corner_radius_all(mini(13, int(pack.hud.radius)))
-		draw_style_box(box, tag)
-		draw_string(font, Vector2(tag.position.x + 10.0, tag.position.y + 19.0), text, HORIZONTAL_ALIGNMENT_LEFT, -1, 15, pack.color("ui_accent") if i == desk.hovered else pack.color("ui_fg"))

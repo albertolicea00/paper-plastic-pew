@@ -169,10 +169,6 @@ func _to_canvas(point: Vector3) -> Vector2:
 	var port = camera.get_viewport().get_visible_rect().size
 	return camera.unproject_position(point) * (view / port)
 
-## Spot on the desk just in front of an object, for its name tag.
-func tag_point(index: int) -> Vector2:
-	return _to_canvas(objects[index].global_position + Vector3(0, 0, 1.25))
-
 ## Index of the object under a menu-space position, or -1.
 func pick(at: Vector2) -> int:
 	if not settled or not open_area.has_point(at):
