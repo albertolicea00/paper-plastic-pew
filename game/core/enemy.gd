@@ -9,6 +9,8 @@ var chill_left = 0.0
 var chill_fraction = 0.0
 var thermal_wait = 0.0
 var kunai_wait = 0.0
+var stolen_souls = 0
+var tactics: EnemyTactics
 var target: Actor
 var prefer_range = 8.0
 var _retarget = 0.0
@@ -19,6 +21,22 @@ var _touch_wait = 0.0
 var _pattern_wait = 3.0
 var _pattern = 0
 var _charge = 0.0
+
+func _ready() -> void:
+	if spec.behavior not in ["melee", "ranged", "boss"]:
+		tactics = EnemyTactics.new()
+		tactics.enemy = self
+
+func projectile_damage(incoming: Vector3) -> float:
+	if kind == "bulwark" and aim.dot(-incoming) >= 0.48:
+		game.vfx.burst(global_position + Vector3.UP, "bulwark", 6, 4.0)
+		return 0.28
+	return 1.0
+
+func die(killer: Actor) -> void:
+	if tactics != null:
+		tactics.clear_lane()
+	super.die(killer)
 
 func ignite(damage_per_second: float) -> void:
 	if burn_left <= 0.0:
@@ -77,12 +95,20 @@ func think(delta: float) -> void:
 			pace = _boss(delta, toward, distance)
 			if _charge > 0.0:
 				move = aim
+	if tactics != null:
+		move = tactics.plan(delta, toward, distance, sees)
+		pace *= tactics.pace_scale
 	var reach = 1.1 * rig.base_scale + 0.5
-	if spec.has("touch") and distance < reach and _touch_wait <= 0.0:
+	if spec.has("touch") and distance < reach and _touch_wait <= 0.0 and (kind != "pouncer" or tactics.locked_move):
 		_touch_wait = 0.8
 		rig.recoil = 1.0
 		target.take_damage(float(spec.touch) * damage_scale, self)
-	velocity = velocity.move_toward(_avoid(move.normalized(), delta) * pace * (1.0 - chill_fraction if chill_left > 0.0 else 1.0), 30.0 * delta)
+	var steer = move.normalized()
+	var rush = tactics != null and tactics.locked_move
+	if steer != Vector3.ZERO and not rush:
+		steer = _avoid(steer, delta)
+	var desired = steer * pace * (1.0 - chill_fraction if chill_left > 0.0 else 1.0)
+	velocity = desired if rush else velocity.move_toward(desired, 30.0 * delta)
 
 # Cheap obstacle avoidance: probe ahead and fan out until a free heading shows.
 func _avoid(heading: Vector3, delta: float) -> Vector3:

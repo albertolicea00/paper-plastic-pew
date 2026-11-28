@@ -2,5 +2,7 @@
 	"blaster": {"name": "Blaster", "damage": 12, "rate": 5.0, "speed": 30, "spread": 2, "pellets": 1, "range": 30, "sound": "shot"},
 	"enemy_shot": {"name": "Enemy shot", "damage": 8, "rate": 0.9, "speed": 12, "spread": 5, "pellets": 1, "range": 22, "sound": "enemy_shot"},
 	"enemy_scatter": {"name": "Enemy scatter", "damage": 7, "rate": 0.5, "speed": 11, "spread": 20, "pellets": 5, "range": 16, "sound": "scatter"},
-	"boss_ring": {"name": "Boss ring", "damage": 10, "rate": 1.0, "speed": 9, "spread": 0, "pellets": 1, "range": 30, "size": 1.5, "sound": "boss_shot"}
+	"boss_ring": {"name": "Boss ring", "damage": 10, "rate": 1.0, "speed": 9, "spread": 0, "pellets": 1, "range": 30, "size": 1.5, "sound": "boss_shot"},
+	"enemy_needle": {"name": "Needle shot", "damage": 21, "rate": 0.33, "speed": 52, "spread": 0, "pellets": 1, "range": 35, "sound": "enemy_shot"},
+	"enemy_bounce": {"name": "Bank shot", "damage": 12, "rate": 0.56, "speed": 17, "spread": 2, "pellets": 1, "range": 36, "bounces": 1, "sound": "enemy_shot"}
 }

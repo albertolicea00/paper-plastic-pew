@@ -160,7 +160,7 @@ func _on_died(actor: Actor, killer: Actor) -> void:
 		vfx.impact(0.5)
 		if actor.team == ENEMY_TEAM:
 			if player.build.picks < RunBuild.LIMIT:
-				drop(actor.global_position, "soul", int(actor.spec.get("souls", 1)))
+				drop(actor.global_position, "soul", int(actor.spec.get("souls", 1)) + (actor as Enemy).stolen_souls)
 			if randf() < 0.09:
 				drop(actor.global_position + Vector3(0.65, 0, 0), "health")
 	director.on_death(actor)
@@ -206,6 +206,10 @@ func drop(at: Vector3, what: String, value: int = 0) -> void:
 	add_child(node)
 	_style_pickup(node, dimensions.active)
 	pickups.append(node)
+
+func remove_pickup(node: Node3D) -> void:
+	pickups.erase(node)
+	node.queue_free()
 
 func _style_pickup(node: Node3D, pack: DimensionPack) -> void:
 	if node.get_meta("what") == "health":
@@ -262,8 +266,7 @@ func _process(delta: float) -> void:
 			sfx.play("pickup")
 			vfx.burst(node.position, "pickup_" + what, 10, 5.0)
 		if taken or life <= 0.0:
-			pickups.erase(node)
-			node.queue_free()
+			remove_pickup(node)
 	_offer_upgrade()
 
 func _offer_upgrade() -> void:

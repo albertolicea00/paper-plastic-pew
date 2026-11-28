@@ -3,7 +3,8 @@ extends Node
 ## Spawns endless waves and a boss every fifth wave.
 
 const BOSS_INTERVAL = 5
-const BOSS_ROSTER = ["warden"]
+const BOSS_ROSTER = ["warden", "foldsmith"]
+const HOSTILE_LIMIT = 28
 const TOUGHNESS = [0.7, 1.0, 1.35]
 const WOBBLE = [9.0, 4.0, 1.0]
 
@@ -37,7 +38,7 @@ func _physics_process(delta: float) -> void:
 				_begin_wave()
 		"fight":
 			drip -= delta
-			if not queue.is_empty() and drip <= 0.0 and hostiles < 28:
+			if not queue.is_empty() and drip <= 0.0 and hostiles < HOSTILE_LIMIT:
 				drip = 0.4
 				_spawn_enemy(queue.pop_back(), _far_spawn())
 			if queue.is_empty() and hostiles <= 0:
@@ -50,24 +51,39 @@ func _begin_wave() -> void:
 	wave += 1
 	state = "fight"
 	var budget = int((4 + wave * 2) * TOUGHNESS[level])
+	var boss_kind = ""
 	if is_boss_wave(wave):
-		var kind: String = BOSS_ROSTER[(wave / BOSS_INTERVAL - 1) % BOSS_ROSTER.size()]
-		queue.append(kind)
+		boss_kind = BOSS_ROSTER[(wave / BOSS_INTERVAL - 1) % BOSS_ROSTER.size()]
 		budget /= 2
-		game.hud.announce(game.dimensions.active.label(kind, game.kinds[kind].name), "", 2.0)
+		game.hud.announce(game.dimensions.active.label(boss_kind, game.kinds[boss_kind].name), "", 2.0)
 		game.sfx.play("boss")
 	else:
 		game.hud.announce("Wave %d" % wave, "", 1.4)
 		game.sfx.play("wave")
-	var choices = ["grunt"]
-	if wave >= 2:
-		choices.append("runner")
-	if wave >= 4:
-		choices.append("tank")
+	queue = wave_roster(wave, budget)
+	if boss_kind != "":
+		queue.append(boss_kind)
+
+func wave_roster(number: int, budget: int) -> Array[String]:
+	var roster: Array[String] = []
+	var available: Array[String] = []
+	for kind in game.kinds:
+		var spec: Dictionary = game.kinds[kind]
+		var debut: int = spec.get("wave", 0)
+		if debut <= 0 or debut > number:
+			continue
+		available.append(kind)
+		if debut == number and budget >= int(spec.cost):
+			budget -= int(spec.cost)
+			roster.append(kind)
 	while budget > 0:
-		var kind: String = choices.pick_random()
+		var affordable = available.filter(func(kind): return int(game.kinds[kind].cost) <= budget)
+		if affordable.is_empty():
+			break
+		var kind: String = affordable.pick_random()
 		budget -= int(game.kinds[kind].cost)
-		queue.push_front(kind)
+		roster.push_front(kind)
+	return roster
 
 func _spawn_enemy(kind: String, at: Vector3) -> Actor:
 	var enemy = game.spawn(kind, at, GameMatch.ENEMY_TEAM)
@@ -82,10 +98,19 @@ func _spawn_enemy(kind: String, at: Vector3) -> Actor:
 	game.vfx.burst(at + Vector3(0, 0.5, 0), enemy.spec.look.get("color", "grunt"), 8, 4.0)
 	return enemy
 
-## Boss call for help: runners appear around a point.
-func reinforce(at: Vector3, count: int) -> void:
+## Reinforcements count as living members of the current wave.
+func reinforce(at: Vector3, count: int, kind: String = "runner", radius: float = 3.0) -> void:
+	var phase = randf() * TAU
 	for i in count:
-		_spawn_enemy("runner", game.arena.clamp_inside(at + Vector3.FORWARD.rotated(Vector3.UP, randf() * TAU) * 3.0))
+		if hostiles >= HOSTILE_LIMIT:
+			break
+		var direction = Vector3.FORWARD.rotated(Vector3.UP, phase + TAU * float(i) / count)
+		var point = at + direction * radius
+		if not game.clear_line(at, point):
+			point = at - direction * radius
+			if not game.clear_line(at, point):
+				point = _far_spawn()
+		_spawn_enemy(kind, point)
 
 func _far_spawn() -> Vector3:
 	return game.arena.ring_spawn(game.player.global_position, game.player.velocity)
@@ -103,6 +128,8 @@ func on_death(actor: Actor) -> void:
 		game.end()
 	elif actor.team == GameMatch.ENEMY_TEAM:
 		hostiles -= 1
+		if actor.kind == "splitter":
+			reinforce(actor.global_position, 2, "runner", 1.75)
 
 func summary() -> String:
 	return "Wave %d   Score %d" % [wave, game.score]
