@@ -35,7 +35,7 @@ CAPTURE_ARGS ?=
 VIEW ?= top
 
 .PHONY: ipa dmg exe help import run touch shift check capture captures android android-release \
-	install-android version ios macos windows linux clean
+	install-android version build-metadata ios macos windows linux clean
 
 help:
 	@printf '%s\n' \
@@ -81,18 +81,22 @@ capture:
 captures:
 	for folder in $(PROJECT)/dimensions/*/; do $(MAKE) capture DIMENSION=$$(basename $$folder); done
 
-android: import
+android: import build-metadata
 	mkdir -p "$(dir $(ANDROID_APK))"
 	"$(GODOT_BIN)" --headless --path "$(PROJECT)" --export-debug Android "$(CURDIR)/$(ANDROID_APK)"
 
 # Godot cannot sign with passwords that contain shell characters, so it exports the unsigned
 # "Android Release (arm64)" preset and tools/sign_apk.py signs it with keys/release.properties.
-android-release: import
+android-release: import build-metadata
 	mkdir -p "$(dir $(ANDROID_RELEASE_APK))"
 	@test "$(RELEASE_VERSION)" = "$(VERSION) ($(VERSION_CODE))" || { printf '%s\n' 'The "$(RELEASE_PRESET)" preset is $(RELEASE_VERSION), the Android preset $(VERSION) ($(VERSION_CODE)). Make them match.' >&2; exit 1; }
 	"$(GODOT_BIN)" --headless --path "$(PROJECT)" --export-release "$(RELEASE_PRESET)" "$(CURDIR)/$(ANDROID_RELEASE_UNSIGNED)"
 	"$(PYTHON)" tools/sign_apk.py "$(ANDROID_RELEASE_UNSIGNED)" "$(ANDROID_RELEASE_APK)" keys/release.properties
 	rm -f "$(ANDROID_RELEASE_UNSIGNED)"
+
+build-metadata:
+	@metadata=$$(mktemp "$(PROJECT)/build_version.XXXXXX") && \
+	  printf '%s\n' "$(VERSION)" > "$$metadata" && mv "$$metadata" "$(PROJECT)/build_version.txt"
 
 version:
 	@printf '%s (%s)\n' "$(VERSION)" "$(VERSION_CODE)"
@@ -103,10 +107,10 @@ install-android:
 
 # Signed IPA from the iOS preset: builds/ios/paper-plastic-pew-v<version>-<build>-release.ipa.
 # Team from keys/ios.properties; IPA_METHOD=debugging|release-testing|app-store-connect.
-ipa: import
+ipa: import build-metadata
 	GODOT_BIN="$(GODOT_BIN)" tools/export_ipa.sh "$(PROJECT)" paper-plastic-pew
 
-ios: import
+ios: import build-metadata
 	mkdir -p "$(dir $(IOS_ZIP))"
 	"$(GODOT_BIN)" --headless --path "$(PROJECT)" --export-debug iOS "$(CURDIR)/$(IOS_ZIP)"
 
@@ -117,25 +121,25 @@ WINDOWS_VERSION := $(call ANDROID_PRESET_FIELD,application/file_version,Windows 
 
 # Release desktop builds named like the APKs. The .dmg is ad-hoc signed by Godot (no Developer ID),
 # not notarized; see the docs for opening it on another Mac (Gatekeeper). The .exe embeds the .pck.
-dmg: import
+dmg: import build-metadata
 	@test "$(MACOS_VERSION)" = "$(VERSION) ($(VERSION_CODE))" || { printf '%s\n' 'The macOS preset is $(MACOS_VERSION), the Android preset $(VERSION) ($(VERSION_CODE)). Make them match.' >&2; exit 1; }
 	mkdir -p "$(dir $(MACOS_DMG))"
 	"$(GODOT_BIN)" --headless --path "$(PROJECT)" --export-release macOS "$(CURDIR)/$(MACOS_DMG)"
 
-exe: import
+exe: import build-metadata
 	@test "$(WINDOWS_VERSION)" = "$(VERSION).$(VERSION_CODE)/$(VERSION).$(VERSION_CODE)" || { printf '%s\n' 'The Windows preset file/product_version is $(WINDOWS_VERSION); expected $(VERSION).$(VERSION_CODE) for both.' >&2; exit 1; }
 	mkdir -p "$(dir $(WINDOWS_EXE))"
 	"$(GODOT_BIN)" --headless --path "$(PROJECT)" --export-release "Windows Desktop" "$(CURDIR)/$(WINDOWS_EXE)"
 
-macos: import
+macos: import build-metadata
 	mkdir -p "$(dir $(MACOS_ZIP))"
 	"$(GODOT_BIN)" --headless --path "$(PROJECT)" --export-debug macOS "$(CURDIR)/$(MACOS_ZIP)"
 
-windows: import
+windows: import build-metadata
 	mkdir -p builds/windows
 	"$(GODOT_BIN)" --headless --path "$(PROJECT)" --export-debug "Windows Desktop" "$(CURDIR)/builds/windows/paper-plastic-pew.exe"
 
-linux: import
+linux: import build-metadata
 	mkdir -p builds/linux
 	"$(GODOT_BIN)" --headless --path "$(PROJECT)" --export-debug Linux "$(CURDIR)/builds/linux/paper-plastic-pew.x86_64"
 

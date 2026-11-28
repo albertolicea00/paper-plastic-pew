@@ -9,6 +9,7 @@
 data_*/
 
 # Builds & exports
+/game/build_version.txt
 builds/**
 !builds/.gitkeep
 *.apk

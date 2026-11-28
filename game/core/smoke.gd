@@ -274,6 +274,8 @@ func run() -> void:
 	# Start from the main menu and verify that waves advance.
 	main.show_menu()
 	await get_tree().process_frame
+	check(main.menu.subtitle.text == MainMenu.SUBTITLE, "main menu is missing its subtitle")
+	check(not main.app_version.is_empty() and main.menu.version_credit.text.begins_with("v%s" % main.app_version), "main menu is missing its version")
 	main.menu._choose(1)
 	main.menu.go.pressed.emit()
 	await get_tree().process_frame

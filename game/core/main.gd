@@ -20,11 +20,13 @@ var menu: MainMenu
 var game: GameMatch
 var options: Dictionary = {}
 var best: Dictionary = {}
+var app_version = ""
 # Player options, kept between runs and applied by _apply_settings().
 # view: top | shoulder | weapon; quality: low | high; volumes 0..1.
 var settings: Dictionary = {"view": "top", "music": 0.6, "sfx": 0.8, "touch": false, "fullscreen": false, "fps": false, "quality": "high", "auto_fire": false}
 
 func _ready() -> void:
+	app_version = _read_version()
 	for argument in OS.get_cmdline_user_args():
 		var pair = argument.trim_prefix("--").split("=", true, 1)
 		options[pair[0]] = pair[1] if pair.size() > 1 else "1"
@@ -58,6 +60,14 @@ func _ready() -> void:
 		show_menu()
 	if options.has("capture"):
 		_capture()
+
+func _read_version() -> String:
+	var presets = ConfigFile.new()
+	if FileAccess.file_exists("res://export_presets.cfg") and presets.load("res://export_presets.cfg") == OK:
+		for section in presets.get_sections():
+			if presets.get_value(section, "name", "") == "Android":
+				return presets.get_value(section + ".options", "version/name", "")
+	return FileAccess.get_file_as_string("res://build_version.txt").strip_edges() if FileAccess.file_exists("res://build_version.txt") else ""
 
 func _clear() -> void:
 	if is_instance_valid(game):

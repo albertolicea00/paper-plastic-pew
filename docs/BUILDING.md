@@ -34,6 +34,8 @@ Run one Godot export at a time, also across projects: parallel exports share God
 
 The single source of truth is the `Android` preset in `game/export_presets.cfg`: `version/name` (shown to users) and `version/code` (the integer Android uses to order updates). The Makefile reads both from that preset's options section with `awk`, and stops with an error if it cannot find them. To release a new version, change those two fields (in the editor's export dialog or the file) and raise the code every time a build ships.
 
+Before exporting, the Makefile writes the Android version name to `game/build_version.txt`. The package includes this file so the menu can display the version.
+
 The `Android Release (arm64)` and `Android Debug (arm64)` presets carry their own copies of both fields; keep them in sync. `make android-release` stops if the release preset's version differs from the `Android` preset's, since the file name and the manifest would disagree.
 
 ### Signing

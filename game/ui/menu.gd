@@ -11,6 +11,7 @@ extends Control
 
 signal start_requested(config: Dictionary)
 
+const SUBTITLE = "A multiverse twin-stick shooter where the entire world—art, animation, sound, and vibe—shifts mid-fight across Paper Plastic dimensions"
 const SIDE = 404.0
 const SIDE_PADDING = 14.0
 const EDGE = 16.0
@@ -20,6 +21,8 @@ var packs: Array = []
 var pick = 0
 var desk: MenuDesk
 var title: Label
+var subtitle: Label
+var version_credit: Label
 var card: PanelContainer
 var card_name: Label
 var card_family: Label
@@ -51,6 +54,11 @@ func _ready() -> void:
 	title = Label.new()
 	title.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	add_child(title)
+	subtitle = _label(self, HORIZONTAL_ALIGNMENT_LEFT)
+	subtitle.clip_text = false
+	subtitle.text_overrun_behavior = TextServer.OVERRUN_NO_TRIMMING
+	subtitle.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	version_credit = _label(self, HORIZONTAL_ALIGNMENT_LEFT)
 	_build_card()
 	_build_side()
 	resized.connect(_layout)
@@ -214,9 +222,9 @@ func _box(fill: Color, shadow: bool = true) -> StyleBoxFlat:
 	return box
 
 # Text in a size that shrinks until it fits the width it is given.
-func _write(label: Label, text: String, text_size: float, tone: Color, width: float = 0.0, outline: int = 0) -> void:
+func _write(label: Label, text: String, text_size: float, tone: Color, width: float = 0.0, outline: int = 0, preserve_case: bool = false) -> void:
 	var font = _font()
-	var shown = _case(text)
+	var shown = text if preserve_case else _case(text)
 	var scaled = int(text_size * clampf(float(_pack().hud.font_scale), 0.8, 1.15))
 	while width > 0.0 and scaled > 11 and font.get_string_size(shown, HORIZONTAL_ALIGNMENT_LEFT, -1, scaled).x > width:
 		scaled -= 1
@@ -303,6 +311,17 @@ func _layout() -> void:
 	title.position = Vector2(left + 12.0, top + 10.0)
 	title.pivot_offset = Vector2(0, title.size.y * 0.5)
 	title.rotation_degrees = -float(pack.hud.tilt)
+	var text_width = maxf(0.0, open.size.x - 24.0)
+	var title_height = title.size.y + absf(sin(title.rotation)) * title.size.x * 0.5
+	_write(subtitle, SUBTITLE, 18, pack.color("ui_fg"), 0.0, 6, true)
+	subtitle.position = Vector2(title.position.x, title.position.y + title_height + 4.0)
+	subtitle.size = Vector2(minf(text_width, 680.0), 0.0)
+	var credit = "by @albertolicea00"
+	if main.app_version != "":
+		credit = "v%s   ·   %s" % [main.app_version, credit]
+	_write(version_credit, credit, 15, pack.color("ui_accent"), text_width, 5, true)
+	version_credit.position = subtitle.position + Vector2(0.0, subtitle.size.y + 8.0)
+	version_credit.size = Vector2(text_width, 0.0)
 	# Name card with prev/next, bottom centre of the open area.
 	var arrow = Vector2(64, 64)
 	var plate_wide = clampf(open.size.x - arrow.x * 2.0 - 40.0, 240.0, 520.0)
@@ -320,7 +339,7 @@ func _layout() -> void:
 	prev.position = Vector2(card.position.x - arrow.x - 12.0, card.position.y + (card.size.y - arrow.y) * 0.5)
 	next.position = Vector2(card.position.x + plate_wide + 12.0, prev.position.y)
 	# The desk shows through between the title and the card.
-	var stage_top = title.position.y + title.size.y
+	var stage_top = version_credit.position.y + version_credit.size.y + 8.0
 	desk.frame(size, Rect2(open.position.x, stage_top, open.size.x, card.position.y - stage_top))
 	queue_redraw()
 
