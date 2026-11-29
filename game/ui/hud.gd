@@ -166,61 +166,66 @@ func show_abilities() -> void:
 	var frame = _box(pack, pack.color("ui_bg"))
 	frame.set_content_margin_all(22.0)
 	panel.add_theme_stylebox_override("panel", frame)
-	panel.custom_minimum_size = Vector2(minf(720.0, size.x - inset[0] - inset[2] - 36.0), minf(552.0, size.y - inset[1] - inset[3] - 36.0))
+	var panel_width = minf(940.0, size.x - inset[0] - inset[2] - 36.0)
+	panel.custom_minimum_size = Vector2(panel_width, 0.0)
 	center.add_child(panel)
 
+	# Every ability fits on one screen: a build holds at most 14 distinct cards,
+	# so the list is two columns of one-line effects. Hover shows the details.
 	var body = VBoxContainer.new()
 	body.add_theme_constant_override("separation", 12)
 	panel.add_child(body)
 	_upgrade_label(body, "Abilities", 34, pack.color("ui_accent"))
 	_upgrade_label(body, "Upgrades %d / %d" % [build.picks, RunBuild.LIMIT], 15, pack.color("ui_fg"))
-	var scroll = ScrollContainer.new()
-	scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
-	scroll.size_flags_vertical = Control.SIZE_EXPAND_FILL
-	body.add_child(scroll)
-	var list = VBoxContainer.new()
-	list.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	list.add_theme_constant_override("separation", 8)
-	scroll.add_child(list)
+	var columns = 2 if panel_width >= 620.0 else 1
+	var list = GridContainer.new()
+	list.columns = columns
+	list.add_theme_constant_override("h_separation", 8)
+	list.add_theme_constant_override("v_separation", 8)
+	body.add_child(list)
 	if build.ranks.is_empty():
-		_upgrade_label(list, "Collect souls and pick an upgrade to start your build.", 18, pack.color("ui_fg")).autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+		_upgrade_label(body, "Collect souls and pick an upgrade to start your build.", 18, pack.color("ui_fg")).autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	var entry_width = (panel_width - 44.0 - 8.0 * (columns - 1)) / columns
 	for id in build.ranks:
-		_add_ability_detail(list, build, id)
+		_add_ability_detail(list, build, id, entry_width)
 	var close = Button.new()
 	close.text = "Back to fight"
 	close.custom_minimum_size.y = 48.0
 	close.pressed.connect(game.set_abilities_open.bind(false))
 	_skin_status_button(close, 22, true)
 	body.add_child(close)
-	close.gui_input.connect(func(event):
-		if event.is_action_pressed("ui_up", true) or event.is_action_pressed("ui_down", true):
-			scroll.scroll_vertical += -64 if event.is_action_pressed("ui_up", true) else 64
-			close.accept_event()
-	)
 	close.grab_focus()
 
-func _add_ability_detail(list: VBoxContainer, build: RunBuild, id: String) -> void:
+func _add_ability_detail(list: GridContainer, build: RunBuild, id: String, width: float) -> void:
 	var pack = game.dimensions.active
 	var card = PanelContainer.new()
 	var style = _box(pack, pack.color("ui_bg").lightened(0.06))
-	style.set_content_margin_all(12.0)
+	style.set_content_margin_all(8.0)
 	card.add_theme_stylebox_override("panel", style)
+	card.custom_minimum_size.x = width
+	card.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	card.tooltip_text = build.description(id)
 	list.add_child(card)
+	var row = HBoxContainer.new()
+	row.add_theme_constant_override("separation", 10)
+	row.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	card.add_child(row)
+	row.add_child(AbilityIcon.make(id, pack, 40.0))
+	var text_width = width - 16.0 - 50.0
 	var content = VBoxContainer.new()
-	content.add_theme_constant_override("separation", 3)
-	card.add_child(content)
+	content.add_theme_constant_override("separation", 0)
+	content.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	content.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	row.add_child(content)
 	var header = HBoxContainer.new()
-	header.add_theme_constant_override("separation", 8)
+	header.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	content.add_child(header)
-	var name = _upgrade_label(header, RunBuild.CARDS[id].name, 21, pack.color("ui_fg"))
+	var rank = "Rank %d / %d" % [build.rank(id), build.cap(id)]
+	var name = _upgrade_label(header, RunBuild.CARDS[id].name, 19, pack.color("ui_fg"), text_width - _font().get_string_size(_case(rank), HORIZONTAL_ALIGNMENT_LEFT, -1, 14).x - 12.0)
 	name.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	name.horizontal_alignment = HORIZONTAL_ALIGNMENT_LEFT
-	_upgrade_label(header, "Rank %d / %d" % [build.rank(id), build.cap(id)], 16, pack.color("ui_accent"))
-	if not RunBuild.CARDS[id].has("requires"):
-		_upgrade_label(content, build.current_effect(id), 16, pack.color("ui_accent")).horizontal_alignment = HORIZONTAL_ALIGNMENT_LEFT
-	var detail = _upgrade_label(content, build.description(id), 16, pack.color("ui_fg"))
-	detail.horizontal_alignment = HORIZONTAL_ALIGNMENT_LEFT
-	detail.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	_upgrade_label(header, rank, 14, pack.color("ui_accent"))
+	_upgrade_label(content, build.current_effect(id), 15, pack.color("ui_accent"), text_width).horizontal_alignment = HORIZONTAL_ALIGNMENT_LEFT
 
 func hide_abilities() -> void:
 	if is_instance_valid(abilities_overlay):
