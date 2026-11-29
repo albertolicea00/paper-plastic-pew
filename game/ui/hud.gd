@@ -267,7 +267,7 @@ func show_upgrades(cards: Array) -> void:
 	var card_width = minf(300, available_width - 64) if compact else 232.0
 	for id in cards:
 		var button = Button.new()
-		button.custom_minimum_size = Vector2(card_width, 112 if compact else 154)
+		button.custom_minimum_size = Vector2(card_width, 112 if compact else 204)
 		button.mouse_default_cursor_shape = Control.CURSOR_POINTING_HAND
 		var fill = pack.color("ui_bg").lightened(0.08)
 		button.add_theme_stylebox_override("normal", _box(pack, fill))
@@ -282,14 +282,27 @@ func show_upgrades(cards: Array) -> void:
 		row.add_child(button)
 		buttons.append(button)
 
+		# Wide cards stack the icon above the text; compact ones put it beside.
+		var face = BoxContainer.new()
+		face.vertical = not compact
+		face.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		face.alignment = BoxContainer.ALIGNMENT_CENTER
+		face.add_theme_constant_override("separation", 12 if compact else 8)
+		button.add_child(face)
+		face.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+		face.offset_left = 16
+		face.offset_right = -16
+		var icon = AbilityIcon.make(id, pack, 64.0 if compact else 58.0)
+		icon.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
+		icon.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+		face.add_child(icon)
+		var text_width = card_width - 32.0 - (76.0 if compact else 0.0)
 		var content = VBoxContainer.new()
 		content.mouse_filter = Control.MOUSE_FILTER_IGNORE
 		content.alignment = BoxContainer.ALIGNMENT_CENTER
+		content.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		content.add_theme_constant_override("separation", 5)
-		button.add_child(content)
-		content.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
-		content.offset_left = 16
-		content.offset_right = -16
+		face.add_child(content)
 		var card: Dictionary = RunBuild.CARDS[id]
 		var caption = "Rank %d / %d" % [build.rank(id) + 1, build.cap(id)]
 		if card.has("requires"):
@@ -297,8 +310,8 @@ func show_upgrades(cards: Array) -> void:
 			caption = "Fusion · " + " + ".join(source)
 		elif card.has("family"):
 			caption = "%s   ·   %s" % [card.family, caption]
-		_upgrade_label(content, caption, 15, pack.color("ui_accent"), card_width - 32.0)
-		_upgrade_label(content, card.name, 24, pack.color("ui_fg"), card_width - 32.0)
+		_upgrade_label(content, caption, 15, pack.color("ui_accent"), text_width)
+		_upgrade_label(content, card.name, 24, pack.color("ui_fg"), text_width)
 		var detail = _upgrade_label(content, build.preview(id), 16, pack.color("ui_fg"))
 		detail.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 
