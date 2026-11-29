@@ -108,6 +108,31 @@ func take(id: String) -> bool:
 	picks += 1
 	return true
 
+## Test builds can combine more families and fusions than a normal draft.
+## Prerequisite ranks still apply because fusion effects use their stats.
+func set_test_rank(id: String, level: int) -> void:
+	level = clampi(level, 0, cap(id))
+	if level == 0:
+		ranks.erase(id)
+	else:
+		var requirements: Dictionary = CARDS[id].get("requires", {})
+		for key in requirements:
+			ranks[key] = maxi(rank(key), requirements[key])
+		ranks[id] = level
+	for key in ranks.keys():
+		var requirements: Dictionary = CARDS[key].get("requires", {})
+		for required in requirements:
+			if rank(required) < requirements[required]:
+				ranks.erase(key)
+				break
+	picks = 0
+	families = 0
+	fusions = 0
+	for key in ranks:
+		picks += rank(key)
+		families += int(CARDS[key].has("family"))
+		fusions += int(CARDS[key].has("requires"))
+
 func draft() -> Array:
 	if picks == 0:
 		return OPENING.duplicate()

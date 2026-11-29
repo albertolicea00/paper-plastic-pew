@@ -16,6 +16,7 @@ const SOUL_TARGET_STEP = 3
 const DATA = "res://core/data/"
 
 var main: Node
+var cheats = RunCheats.new()
 var config: Dictionary = {}
 var dimensions: Dimensions
 var sfx: Sfx
@@ -54,6 +55,7 @@ static func read(file: String) -> Dictionary:
 
 func setup(owner_main: Node, match_config: Dictionary) -> void:
 	main = owner_main
+	cheats.game = self
 	config = match_config
 	dimensions = main.dimensions
 	sfx = main.sfx
@@ -124,6 +126,17 @@ func spawn(kind: String, at: Vector3, team: int) -> Actor:
 	actor.died.connect(_on_died)
 	actors.append(actor)
 	return actor
+
+func clear_test_arena() -> void:
+	for child in get_children():
+		if child is Enemy or child is ThreatZone:
+			remove_child(child)
+			child.queue_free()
+	actors.assign([player])
+	for pickup in pickups.duplicate():
+		pickup.hide()
+		remove_pickup(pickup)
+	projectiles.clear()
 
 func nearest_hostile(actor: Actor) -> Actor:
 	var best: Actor = null
@@ -237,7 +250,9 @@ func _process(delta: float) -> void:
 	if Input.is_action_just_pressed("abilities"):
 		set_abilities_open(not inspecting_abilities)
 	elif Input.is_action_just_pressed("pause"):
-		if inspecting_abilities:
+		if is_instance_valid(hud.cheat_screen):
+			hud.close_cheats()
+		elif inspecting_abilities:
 			set_abilities_open(false)
 		else:
 			set_paused(not paused)
@@ -322,7 +337,7 @@ func set_abilities_open(value: bool) -> void:
 		hud.hide_abilities()
 
 func set_paused(value: bool) -> void:
-	if over or choosing_upgrade or inspecting_abilities:
+	if over or choosing_upgrade or inspecting_abilities or is_instance_valid(hud.cheat_screen):
 		return
 	paused = value
 	_suspend_fight(value)
@@ -335,6 +350,8 @@ func end() -> void:
 	if over:
 		return
 	over = true
+	paused = false
+	hud.close_cheats()
 	inspecting_abilities = false
 	hud.hide_abilities()
 	_suspend_fight(true)
@@ -342,7 +359,8 @@ func end() -> void:
 	sfx.danger = 0.0
 	sfx.duck(0.5)
 	sfx.play("lose")
-	main.record("endless_survival", score)
+	if not cheats.used:
+		main.record("endless_survival", score)
 	hud.show_sheet("Game over", director.summary())
 
 func _on_shift(pack: DimensionPack) -> void:

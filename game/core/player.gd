@@ -17,6 +17,9 @@ var _orbit = 1.0
 
 func _ready() -> void:
 	blaster = game.weapons[weapon_id].duplicate()
+	_create_arsenal()
+
+func _create_arsenal() -> void:
 	arsenal = Arsenal.new()
 	arsenal.player = self
 	add_child(arsenal)
@@ -30,6 +33,26 @@ func volley_effect() -> Dictionary:
 func apply_upgrade(id: String) -> bool:
 	if not build.take(id):
 		return false
+	_apply_rank(id)
+	if id == "vigor":
+		heal(20.0)
+	return true
+
+func refresh_test_build() -> void:
+	blaster = game.weapons[weapon_id].duplicate()
+	max_health = float(spec.health)
+	speed = float(spec.speed)
+	dash_cooldown = DASH_COOLDOWN
+	soul_reach = 1.3
+	for id in build.ranks:
+		_apply_rank(id)
+	health = minf(health, max_health)
+	dash_wait = minf(dash_wait, dash_cooldown)
+	remove_child(arsenal)
+	arsenal.queue_free()
+	_create_arsenal()
+
+func _apply_rank(id: String) -> void:
 	var value = build.value(id)
 	match id:
 		"size":
@@ -46,14 +69,12 @@ func apply_upgrade(id: String) -> bool:
 			blaster.pierce = int(value)
 		"vigor":
 			max_health = float(spec.health) + value
-			heal(20.0)
 		"dash":
 			dash_cooldown = value
 		"magnet":
 			soul_reach = value
 		"haste":
 			speed = value
-	return true
 
 func think(delta: float) -> void:
 	dash_wait = maxf(0.0, dash_wait - delta)
@@ -98,6 +119,10 @@ func think(delta: float) -> void:
 		velocity = velocity.move_toward(move.limit_length() * speed, 70.0 * delta)
 	if firing:
 		fire()
+
+func take_damage(amount: float, from: Actor) -> void:
+	if not game.cheats.infinite_health:
+		super.take_damage(amount, from)
 
 func heal(amount: float) -> void:
 	health = minf(max_health, health + amount)

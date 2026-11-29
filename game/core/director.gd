@@ -28,6 +28,8 @@ func _physics_process(delta: float) -> void:
 		if shift_timer <= 0.0:
 			shift_timer = randf_range(11.0, 19.0)
 			game.dimensions.shift_to(game.dimensions.random_other())
+	if game.cheats.freeze_waves:
+		return
 	match state:
 		"rest":
 			timer -= delta
@@ -40,6 +42,32 @@ func _physics_process(delta: float) -> void:
 				_spawn_enemy(queue.pop_back(), _far_spawn())
 			if queue.is_empty() and hostiles <= 0:
 				_wave_cleared()
+
+func clear_test_wave() -> void:
+	game.clear_test_arena()
+	queue.clear()
+	hostiles = 0
+	boss = null
+	state = "rest"
+	timer = 2.0
+	drip = 0.0
+
+func jump_to_test_wave(number: int) -> void:
+	clear_test_wave()
+	wave = number - 1
+	_begin_wave()
+
+func spawn_test_enemy(kind: String) -> void:
+	var origin = game.player.global_position
+	var heading = game.player.aim
+	var at = _far_spawn()
+	for angle in [0.0, 0.6, -0.6, 1.2, -1.2, PI]:
+		var point = origin + heading.rotated(Vector3.UP, angle) * 7.0
+		if game.clear_line(origin, point) and not game.actors.any(func(actor): return actor.global_position.distance_squared_to(point) < 3.0):
+			at = point
+			break
+	_spawn_enemy(kind, at)
+	state = "fight"
 
 func is_boss_wave(number: int) -> bool:
 	return number % BOSS_INTERVAL == 0

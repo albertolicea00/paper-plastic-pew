@@ -13,6 +13,8 @@ extends Control
 signal start_requested(config: Dictionary)
 
 const EDGE = 16.0
+const CHEAT_CLICKS = 7
+const CHEAT_WINDOW_MS = 3500
 const SHIFT_STEPS = 6
 const SHIFT_WINDOW_MS = 1600
 const SHIFT_LINES = [
@@ -30,6 +32,11 @@ var desk: MenuDesk
 var title: Label
 var subtitle: Label
 var version_credit: Label
+var credit_line: HBoxContainer
+var username: Button
+var cheat_notice: Label
+var credit_clicks = 0
+var first_credit_click = 0
 var prev: Button
 var next: Button
 var desk_area: Rect2
@@ -63,7 +70,18 @@ func _ready() -> void:
 	title.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	add_child(title)
 	subtitle = _label(self, HORIZONTAL_ALIGNMENT_LEFT)
-	version_credit = _label(self, HORIZONTAL_ALIGNMENT_LEFT)
+	credit_line = _row(self)
+	version_credit = _label(credit_line, HORIZONTAL_ALIGNMENT_LEFT)
+	version_credit.clip_text = false
+	version_credit.text_overrun_behavior = TextServer.OVERRUN_NO_TRIMMING
+	username = _button("by @albertolicea00", _tap_username)
+	username.custom_minimum_size = Vector2(0.0, 28.0)
+	username.focus_mode = Control.FOCUS_NONE
+	username.mouse_default_cursor_shape = Control.CURSOR_POINTING_HAND
+	credit_line.add_child(username)
+	cheat_notice = _label(credit_line, HORIZONTAL_ALIGNMENT_LEFT)
+	cheat_notice.clip_text = false
+	cheat_notice.text_overrun_behavior = TextServer.OVERRUN_NO_TRIMMING
 	_build_actions()
 	resized.connect(_layout)
 	_refresh()
@@ -78,6 +96,19 @@ func _ready() -> void:
 		_open_settings()
 	if options.has("capture") and options.has("menu-shift-offer"):
 		_preview_shift_offer.call_deferred(2 if options["menu-shift-offer"] == "repeat" else 1)
+
+func _tap_username() -> void:
+	if main.cheats_unlocked:
+		return
+	var now = Time.get_ticks_msec()
+	if credit_clicks == 0 or now - first_credit_click > CHEAT_WINDOW_MS:
+		first_credit_click = now
+		credit_clicks = 0
+	credit_clicks += 1
+	if credit_clicks == CHEAT_CLICKS:
+		main.cheats_unlocked = true
+		main.sfx.play("pickup")
+		_layout()
 
 func _build_actions() -> void:
 	top_actions = _row(self)
@@ -388,19 +419,28 @@ func _layout() -> void:
 	_write(subtitle, world, 22, pack.color("ui_fg"), text_width, 6, true)
 	subtitle.position = Vector2(text_left, title.position.y + title_height + 4.0)
 	subtitle.size = Vector2(text_width, 0.0)
-	var credit = "by @albertolicea00"
-	if main.app_version != "":
-		credit = "v%s   ·   %s" % [main.app_version, credit]
-	_write(version_credit, credit, 15, pack.color("ui_accent"), text_width, 5, true)
-	version_credit.position = subtitle.position + Vector2(0.0, subtitle.size.y + 8.0)
-	version_credit.size = Vector2(text_width, 0.0)
+	version_credit.visible = not main.app_version.is_empty()
+	_write(version_credit, "v%s   ·" % main.app_version, 15, pack.color("ui_accent"), 0.0, 5, true)
+	username.add_theme_font_override("font", _font())
+	username.add_theme_font_size_override("font_size", version_credit.get_theme_font_size("font_size"))
+	username.add_theme_color_override("font_color", pack.color("ui_accent"))
+	username.add_theme_color_override("font_hover_color", pack.color("ui_fg"))
+	username.add_theme_color_override("font_pressed_color", pack.color("ui_accent").darkened(0.18))
+	username.add_theme_color_override("font_outline_color", pack.color("ink"))
+	username.add_theme_constant_override("outline_size", 5)
+	for state in ["normal", "hover", "pressed", "focus"]:
+		username.add_theme_stylebox_override(state, StyleBoxEmpty.new())
+	cheat_notice.visible = main.cheats_unlocked
+	_write(cheat_notice, "Cheat Mode unlocked", 14, pack.color("pickup_health"), 0.0, 5, true)
+	credit_line.reset_size()
+	credit_line.position = subtitle.position + Vector2(0.0, subtitle.size.y + 8.0)
 
 	var arrow_size = 56.0
 	var arrow_gap = 14.0
 	var arrow_space = 2.0 * (arrow_size + arrow_gap) if prev.visible else 0.0
 	play_actions.size = Vector2(minf(356.0, right - left - arrow_space), play_actions.get_combined_minimum_size().y)
 	play_actions.position = Vector2(centre - play_actions.size.x * 0.5, bottom - play_actions.size.y)
-	var stage_top = version_credit.position.y + version_credit.size.y + 12.0
+	var stage_top = credit_line.position.y + credit_line.size.y + 12.0
 	var stage_bottom = play_actions.position.y - 44.0
 	desk_area = Rect2(left, stage_top, right - left, maxf(0.0, stage_bottom - stage_top))
 	desk.frame(size, desk_area)

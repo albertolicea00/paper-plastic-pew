@@ -20,13 +20,17 @@ var sheet_title: Label
 var sheet_body: Label
 var resume: Button
 var restart: Button
+var main_menu: Button
+var cheat_button: Button
+var credits_button: Button
+var cheat_screen: CheatScreen
 var upgrade_overlay: ColorRect
 var abilities_overlay: ColorRect
 var pause_button: Button
 var abilities_button: Button
 var abilities_summary: VBoxContainer
 var summary_pack = ""
-var summary_picks = -1
+var summary_ranks: Dictionary = {}
 
 func _ready() -> void:
 	set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
@@ -45,14 +49,14 @@ func _ready() -> void:
 	sheet_body = Label.new()
 	sheet_body.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	sheet.add_child(sheet_body)
-	# On Game Over this reads Restart, Main menu, Controls, Settings, Credits;
-	# pausing just adds Resume on top. Restart leads and blinks (see _process).
 	resume = _button("Resume", func(): game.set_paused(false))
 	restart = _button("Restart", func(): game.main.start(game.config))
-	_button("Main menu", func(): game.main.show_menu())
-	_button("Controls", func(): _info("controls"))
+	_button("Controls", _info.bind("controls"))
 	_button("Settings", _open_settings)
-	_button("Credits", func(): _info("credits"))
+	main_menu = _button("Main Menu", func(): game.main.show_menu())
+	credits_button = _button("Credits", _info.bind("credits"))
+	cheat_button = _button("Cheat Mode", open_cheats)
+
 
 func _build_status_buttons() -> void:
 	pause_button = Button.new()
@@ -92,10 +96,10 @@ func _layout_status() -> void:
 func _refresh_abilities_summary() -> void:
 	var build = game.player.build
 	var pack = game.dimensions.active
-	if pack.id == summary_pack and build.picks == summary_picks:
+	if pack.id == summary_pack and build.ranks == summary_ranks:
 		return
 	summary_pack = pack.id
-	summary_picks = build.picks
+	summary_ranks = build.ranks.duplicate()
 	_skin_status_button(pause_button, 24)
 	_skin_status_button(abilities_button, 20)
 	for child in abilities_summary.get_children():
@@ -330,12 +334,38 @@ func _upgrade_label(parent: Control, text: String, text_size: int, color: Color,
 func _info(which: String) -> void:
 	var screen = InfoScreen.new()
 	add_child(screen)
-	screen.open(game.dimensions.active, which, Callable())
+	screen.open(game.dimensions.active, which, _restore_pause_focus)
+
+func open_cheats() -> void:
+	if not game.main.cheats_unlocked or not game.paused or game.over or is_instance_valid(cheat_screen):
+		return
+	sheet.hide()
+	cheat_screen = CheatScreen.new()
+	add_child(cheat_screen)
+	cheat_screen.closed.connect(close_cheats)
+	cheat_screen.open(game)
+
+func close_cheats() -> void:
+	if not is_instance_valid(cheat_screen):
+		return
+	cheat_screen.hide()
+	cheat_screen.queue_free()
+	cheat_screen = null
+	if game.paused and not game.over:
+		show_sheet("Paused", "")
+		cheat_button.grab_focus()
+
+func _restore_pause_focus() -> void:
+	if sheet.visible:
+		if game.over:
+			restart.grab_focus()
+		else:
+			resume.grab_focus()
 
 func _open_settings() -> void:
 	var screen = SettingsScreen.new()
 	add_child(screen)
-	screen.open(game.main, game.dimensions.active, Callable())
+	screen.open(game.main, game.dimensions.active, _restore_pause_focus)
 
 func _button(text: String, action: Callable) -> Button:
 	var button = Button.new()
@@ -361,6 +391,10 @@ func show_sheet(title: String, body: String) -> void:
 	sheet_body.text = body
 	sheet_body.visible = body != ""
 	resume.visible = not game.over
+	credits_button.visible = game.over
+	if game.over:
+		sheet.move_child(main_menu, restart.get_index() + 1)
+	cheat_button.visible = game.paused and game.main.cheats_unlocked and not game.over
 	var font = _font()
 	sheet_title.add_theme_font_override("font", font)
 	sheet_title.add_theme_font_size_override("font_size", 64)
@@ -381,7 +415,11 @@ func show_sheet(title: String, body: String) -> void:
 			child.add_theme_stylebox_override("normal", _box(pack, pack.color("ui_bg")))
 			child.add_theme_stylebox_override("hover", _box(pack, pack.color("ui_bg").lightened(0.15)))
 			child.add_theme_stylebox_override("pressed", _box(pack, pack.color("ui_accent").darkened(0.3)))
-			child.add_theme_stylebox_override("focus", StyleBoxEmpty.new())
+			var focus_style = _box(pack, Color.TRANSPARENT)
+			focus_style.draw_center = false
+			focus_style.border_color = pack.color("ui_accent")
+			child.add_theme_stylebox_override("focus", focus_style)
+	_restore_pause_focus()
 
 func _font() -> Font:
 	var pack = game.dimensions.active

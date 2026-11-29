@@ -105,3 +105,13 @@ All of them are debug exports.
 ## Cleaning
 
 `make clean` removes the Godot import cache (`game/.godot/`, including saved export credentials) and every folder under `builds/` that the Makefile writes, so old APKs with other version names go too.
+
+## In-game playtest tools
+
+In the main menu, click or tap `@albertolicea00` seven times within 3.5 seconds. **Cheat Mode** appears at the bottom of the pause menu for the rest of the app session.
+
+- **Abilities** sets individual card ranks, removes cards, or resets the build. Adding a fusion grants its prerequisites. Removing a required rank removes dependent fusions. Test builds can exceed the draft's family and fusion limits.
+- **Waves & enemies** jumps to waves 1–10,000, starts the next wave, freezes wave progression, spawns any enemy, clears the arena, or switches dimensions. Jumping clears live enemies, projectiles, hazards, and floor pickups before queuing the requested wave. Freeze progression and clear the arena to test a single spawned enemy.
+- **Player** sets souls or health, adds the cost of the next draft, and toggles infinite health. A balance that covers a draft opens the usual cards when combat resumes. Setting health to zero displays the defeat screen.
+
+Using a test control takes the run out of best-score tracking. Restarting creates a new run and keeps the tools available for the session.

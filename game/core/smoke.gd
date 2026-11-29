@@ -269,6 +269,84 @@ func check_shift_offer() -> void:
 	await get_tree().physics_frame
 	check(game.dimensions.active != chosen and game.player == player and game.arena == arena, "shift mode did not change dimensions mid-run")
 
+func check_cheat_mode() -> void:
+	var game = await start_combat_check([])
+	game.set_paused(true)
+	var visible_buttons = game.hud.sheet.get_children().filter(func(child): return child is Button and child.visible)
+	check(visible_buttons.map(func(button): return button.text) == ["Resume", "Restart", "Controls", "Settings", "Main Menu"], "the locked pause menu has the wrong actions")
+	game.hud.open_cheats()
+	game.cheats.set_souls(9)
+	check(game.hud.cheat_screen == null and game.souls == 0, "the locked cheat mode accepted an edit")
+
+	main.show_menu()
+	await get_tree().process_frame
+	await get_tree().process_frame
+	var menu: MainMenu = main.menu
+	var click = InputEventMouseButton.new()
+	click.button_index = MOUSE_BUTTON_LEFT
+	click.position = menu.username.get_global_rect().get_center()
+	for i in MainMenu.CHEAT_CLICKS:
+		click.pressed = true
+		get_viewport().push_input(click, true)
+		click.pressed = false
+		get_viewport().push_input(click, true)
+		if i < MainMenu.CHEAT_CLICKS - 1:
+			check(not main.cheats_unlocked, "cheat mode unlocked too early")
+	check(main.cheats_unlocked and menu.cheat_notice.visible, "clicking the username did not unlock cheat mode")
+	menu.go.pressed.emit()
+	await get_tree().process_frame
+	game = main.game
+	game.set_paused(true)
+	game.hud.cheat_button.pressed.emit()
+	var screen = game.hud.cheat_screen
+	check(is_instance_valid(screen) and not game.cheats.used, "opening the test tools modified the run")
+	if not is_instance_valid(screen):
+		return
+	check(game.hud.sheet.get_child(-1) == game.hud.cheat_button and game.hud.cheat_button.visible, "Cheat Mode is not last in the pause menu")
+	screen._set_rank(3)
+	check(game.player.build.rank("size") == 3 and game.player.blaster.size > 2.0, "the ability editor did not set the requested rank")
+	game.cheats.set_rank("stormwing", 1)
+	check(game.player.build.rank("bird") == 2 and game.player.build.rank("arc") == 2, "the fusion editor did not grant prerequisites")
+	game.cheats.set_rank("bird", 0)
+	check(game.player.build.rank("stormwing") == 0, "removing a prerequisite left its fusion enabled")
+	game.cheats.reset_build()
+	check(game.player.build.picks == 0 and not game.player.blaster.has("hit_radius"), "resetting the build left an upgraded weapon")
+
+	screen._set_souls(20)
+	screen._set_health(1.0)
+	game.cheats.set_infinite_health(true)
+	game.player.take_damage(1000.0, null)
+	check(game.souls == 20 and game.player.health == 1.0 and game.cheats.used, "the player test controls failed")
+	game.cheats.spawn_enemy("splitter")
+	check(game.director.hostiles == 1 and game.actors.back().kind == "splitter", "the enemy spawn tool failed")
+	screen._jump(10)
+	check(game.director.wave == 10 and game.director.queue.back() == "foldsmith" and game.actors.size() == 1 and game.director.hostiles == 0, "jumping waves did not replace the old arena with the boss wave")
+	var next_world = game.dimensions.following()
+	game.cheats.shift_dimension(next_world)
+	check(game.dimensions.active.id == next_world, "the dimension test tool failed")
+	game.cheats.set_wave_freeze(true)
+	game.hud.close_cheats()
+	check(game.paused and game.hud.sheet.visible, "closing the tools did not return to pause")
+	game.set_paused(false)
+	# Leave the soul balance below the next draft cost while testing wave freeze.
+	game.souls = 0
+	var queued = game.director.queue.size()
+	await get_tree().physics_frame
+	await get_tree().physics_frame
+	check(game.director.queue.size() == queued, "the frozen wave continued to spawn")
+	game.cheats.set_souls(21)
+	check(game.souls == 0, "cheat edits were accepted while playing")
+	game.set_paused(true)
+	game.hud.open_cheats()
+	game.cheats.set_health(0.0)
+	check(game.over and game.hud.cheat_screen == null and not game.hud.cheat_button.visible, "setting zero HP did not open the defeat menu")
+	check(game.hud.credits_button.visible, "the defeat menu lost its Credits action")
+	game.hud.restart.pressed.emit()
+	await get_tree().process_frame
+	game = main.game
+	game.set_paused(true)
+	check(game.hud.cheat_button.visible and not game.cheats.used and not game.cheats.infinite_health and not game.cheats.freeze_waves, "restarting did not reset the test controls while keeping Cheat Mode unlocked")
+
 func run() -> void:
 	var dimensions: Dimensions = main.dimensions
 	check(dimensions.packs.size() >= 3, "expected at least three dimension packs")
@@ -382,8 +460,9 @@ func run() -> void:
 	await get_tree().process_frame
 	check(is_instance_valid(main.menu), "menu did not open")
 	await check_shift_offer()
+	await check_cheat_mode()
 	if failures.is_empty():
-		print("SMOKE PASS: %d dimensions, endless survival, soul pickups, abilities HUD, enemy tactics and the shift offer" % dimensions.packs.size())
+		print("SMOKE PASS: %d dimensions, endless survival, soul pickups, abilities HUD, enemy tactics, the shift offer and cheat mode" % dimensions.packs.size())
 	main.sfx.stop_all()
 	await get_tree().create_timer(0.2).timeout
 	get_tree().quit(0 if failures.is_empty() else 1)

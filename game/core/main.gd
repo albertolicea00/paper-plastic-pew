@@ -22,6 +22,7 @@ var options: Dictionary = {}
 var best: Dictionary = {}
 var app_version = ""
 var next_shift_line = 0
+var cheats_unlocked = false
 # Player options, kept between runs and applied by _apply_settings().
 # view: top | shoulder | weapon; quality: low | high; volumes 0..1.
 var settings: Dictionary = {"view": "top", "music": 0.6, "sfx": 0.8, "touch": false, "fullscreen": false, "fps": false, "quality": "high", "auto_fire": false}
@@ -51,14 +52,17 @@ func _ready() -> void:
 	if options.has("smoke"):
 		add_child(Smoke.new())
 	elif options.has("play") or options.has("shift"):
+		var staged_capture = options.has("capture-upgrades") or options.has("capture-enemies") or options.has("capture-abilities") or options.has("capture-cheats")
 		start({"dimension": options.get("dimension", dimensions.active.id), "shift": options.has("shift"),
-			"autopilot": options.has("autopilot") or (options.has("capture") and not options.has("capture-upgrades") and not options.has("capture-enemies") and not options.has("capture-abilities"))})
+			"autopilot": options.has("autopilot") or (options.has("capture") and not staged_capture)})
 		if options.has("capture") and options.has("capture-upgrades"):
 			_preview_upgrade_cards()
 		if options.has("capture") and options.has("capture-enemies"):
 			_preview_enemies(options["capture-enemies"])
 		if options.has("capture") and options.has("capture-abilities"):
 			_preview_abilities(options["capture-abilities"])
+		if options.has("capture") and options.has("capture-cheats"):
+			_preview_cheats(options["capture-cheats"])
 	else:
 		show_menu()
 	if options.has("capture"):
@@ -157,6 +161,17 @@ func _preview_abilities(view: String) -> void:
 		await get_tree().create_timer(2.65).timeout
 		if is_instance_valid(preview) and preview == game:
 			preview.set_abilities_open(true)
+
+func _preview_cheats(view: String) -> void:
+	cheats_unlocked = true
+	var preview = game
+	await get_tree().create_timer(2.6).timeout
+	if preview != game:
+		return
+	preview.set_paused(true)
+	if view != "pause":
+		preview.hud.open_cheats()
+		preview.hud.cheat_screen.tabs.current_tab = {"abilities": 0, "waves": 1, "player": 2}.get(view, 0)
 
 func _preview_enemies(group: String) -> void:
 	game.director.timer = 300.0
