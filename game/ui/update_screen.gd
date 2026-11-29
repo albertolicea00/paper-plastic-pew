@@ -3,7 +3,6 @@ extends InfoScreen
 ## Checks GitHub Releases for a newer build and lists its downloads and notes.
 ## Shares the Controls and Credits overlay's frame, buttons and theme.
 
-const REPO_URL = "https://github.com/albertolicea00/paper-plastic-pew"
 const RELEASES_PAGE_URL = REPO_URL + "/releases"
 const RELEASES_API_URL = "https://api.github.com/repos/albertolicea00/paper-plastic-pew/releases?per_page=8"
 
@@ -39,7 +38,7 @@ func open_updates(active_pack: DimensionPack, version: String, closer: Callable)
 	var column = VBoxContainer.new()
 	column.add_theme_constant_override("separation", 12)
 	frame.add_child(column)
-	# Check again and View source sit beside the title; the GitHub link beside Back.
+	# Check again and See release sit beside the title; View source code beside Back.
 	var header = HBoxContainer.new()
 	header.add_theme_constant_override("separation", 12)
 	column.add_child(header)
@@ -63,6 +62,7 @@ func open_updates(active_pack: DimensionPack, version: String, closer: Callable)
 	footer.add_theme_constant_override("separation", 12)
 	column.add_child(footer)
 	footer.add_child(back)
+	footer.add_child(_source_button())
 	check()
 
 func check() -> void:
@@ -116,10 +116,9 @@ func _on_response(result: int, code: int, _headers: PackedStringArray, data: Pac
 
 func _show_error(message: String) -> void:
 	_reset("Updates", "Installed version %s" % _shown(installed))
-	_actions(true)
+	_actions(true, "See releases", RELEASES_PAGE_URL)
 	_text(body, "Could not check automatically", 24, pack.color("ui_accent"))
 	_text(body, message, 18, pack.color("ui_fg")).autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	_link("Open GitHub Releases", RELEASES_PAGE_URL)
 
 func _show_release(release: Dictionary) -> void:
 	var tag = str(release.get("tag_name", "v" + installed))
@@ -133,7 +132,7 @@ func _show_release(release: Dictionary) -> void:
 		_reset("Up to date · " + _shown(installed), "You have the latest GitHub release (v%s%s)" % [clean_tag, date_note])
 	else:
 		_reset("Up to date · " + _shown(installed), "Installed v%s is ahead of the latest published release (v%s%s)" % [installed, clean_tag, date_note])
-	_actions(true)
+	_actions(true, "See release", str(release.get("html_url", RELEASES_PAGE_URL)))
 
 	_text(body, "Direct downloads · v" + clean_tag, 24, pack.color("ui_accent"))
 	var downloads: Array[Dictionary] = []
@@ -160,7 +159,6 @@ func _show_release(release: Dictionary) -> void:
 
 	var notes_title = str(release.get("name", "")).strip_edges()
 	_text(body, "Release notes · " + (notes_title if notes_title != "" else "v" + clean_tag), 24, pack.color("ui_accent"))
-	_link("Open release on GitHub", str(release.get("html_url", RELEASES_PAGE_URL)))
 	var scroll = ScrollContainer.new()
 	scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
 	scroll.size_flags_vertical = Control.SIZE_EXPAND_FILL
@@ -247,20 +245,16 @@ static func classify_asset(asset_name: String) -> Dictionary:
 		return {"label": "Linux (.zip)" if lower.ends_with(".zip") else "Linux (x86_64)", "preferred": current_os == "Linux"}
 	return {"label": asset_name, "preferred": false}
 
-func _actions(retry: bool) -> void:
+func _actions(retry: bool, link_text: String = "", url: String = "") -> void:
 	if retry:
 		header_actions.add_child(_mk_button("Check again", check))
-	header_actions.add_child(_mk_button("Source code", OS.shell_open.bind(REPO_URL)))
-
-func _link(text: String, url: String) -> void:
-	var button = _mk_button(text, OS.shell_open.bind(url))
-	button.add_theme_font_size_override("font_size", 26)
-	footer.add_child(button)
+	if url != "":
+		header_actions.add_child(_mk_button(link_text, OS.shell_open.bind(url)))
 
 func _reset(heading: String, note: String) -> void:
 	title.text = _case(heading)
 	subtitle.text = _case(note)
-	var stale = body.get_children() + header_actions.get_children() + footer.get_children().filter(func(child): return child != back)
+	var stale = body.get_children() + header_actions.get_children()
 	for child in stale:
 		child.get_parent().remove_child(child)
 		child.queue_free()

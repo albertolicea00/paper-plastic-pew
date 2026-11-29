@@ -44,6 +44,7 @@ var desk_area: Rect2
 var top_actions: HBoxContainer
 var play_actions: VBoxContainer
 var best_score: Label
+var best_run: Label
 var go: Button
 var controls: Button
 var settings: Button
@@ -122,6 +123,7 @@ func _build_actions() -> void:
 	updates.custom_minimum_size.x = 112.0
 	top_actions.add_child(updates)
 	best_score = _label(self, HORIZONTAL_ALIGNMENT_RIGHT)
+	best_run = _label(self, HORIZONTAL_ALIGNMENT_RIGHT)
 
 	play_actions = VBoxContainer.new()
 	play_actions.mouse_filter = Control.MOUSE_FILTER_IGNORE
@@ -390,6 +392,10 @@ func _refresh() -> void:
 	var score: int = main.best.get("endless_survival", 0)
 	best_score.visible = score > 0
 	_write(best_score, "Best score %d" % score, 15, pack.color("ui_accent"), 0.0, 5)
+	# Saves from before run stats were kept have a score but no run line.
+	var run: Dictionary = main.best_runs.get("endless_survival", {})
+	best_run.visible = score > 0 and run.has("wave")
+	_write(best_run, "Wave %d · %d kills · %d souls" % [run.get("wave", 0), run.get("kills", 0), run.get("souls", 0)], 13, pack.color("ui_fg"), 0.0, 4)
 	for button in [controls, settings, credits, updates]:
 		_skin(button, false, 20)
 	_skin(go, true, 32)
@@ -413,6 +419,8 @@ func _layout() -> void:
 	top_actions.position = Vector2(right - top_actions.size.x, top)
 	best_score.position = top_actions.position + Vector2(0.0, top_actions.size.y + 9.0)
 	best_score.size = Vector2(top_actions.size.x, 0.0)
+	best_run.position = best_score.position + Vector2(0.0, best_score.get_combined_minimum_size().y + 2.0)
+	best_run.size = Vector2(top_actions.size.x, 0.0)
 
 	var text_left = left + 12.0
 	var text_width = maxf(0.0, top_actions.position.x - text_left - 18.0)

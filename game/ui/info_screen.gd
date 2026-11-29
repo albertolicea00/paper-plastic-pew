@@ -4,6 +4,8 @@ extends Control
 ## Controls is drawn (key caps, a gamepad, touch zones) with a device tab bar;
 ## Credits is a styled, scrollable list. Opened from the menu and pause.
 
+const REPO_URL = "https://github.com/albertolicea00/paper-plastic-pew"
+
 var on_close: Callable
 var pack: DimensionPack
 var which = "controls"
@@ -59,7 +61,16 @@ func open(active_pack: DimensionPack, screen: String, closer: Callable) -> void:
 	var back = _mk_button("Back", _close)
 	back.custom_minimum_size = Vector2(0, 60)
 	back.add_theme_font_size_override("font_size", 26)
-	column.add_child(back)
+	if which == "credits":
+		# View source code sits to the right of Back.
+		back.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		var footer = HBoxContainer.new()
+		footer.add_theme_constant_override("separation", 12)
+		column.add_child(footer)
+		footer.add_child(back)
+		footer.add_child(_source_button())
+	else:
+		column.add_child(back)
 	if which == "controls":
 		_switch(device)
 	back.grab_focus.call_deferred()
@@ -294,6 +305,11 @@ func _close() -> void:
 	if on_close.is_valid():
 		on_close.call()
 	queue_free()
+
+func _source_button() -> Button:
+	var button = _mk_button("View source code", OS.shell_open.bind(REPO_URL))
+	button.add_theme_font_size_override("font_size", 26)
+	return button
 
 func _mk_button(text: String, action: Callable) -> Button:
 	var button = Button.new()

@@ -29,6 +29,7 @@ var choosing_upgrade = false
 var inspecting_abilities = false
 var offered_upgrades: Array = []
 var souls = 0
+var souls_collected = 0
 var soul_target = FIRST_SOUL_TARGET
 var autopilot = false
 var shifting = false
@@ -285,6 +286,7 @@ func _process(delta: float) -> void:
 				player.heal(30.0)
 			else:
 				souls += int(node.get_meta("value"))
+				souls_collected += int(node.get_meta("value"))
 			sfx.play("pickup")
 			vfx.burst(node.position, "pickup_" + what, 10, 5.0)
 		if taken or life <= 0.0:
@@ -360,7 +362,7 @@ func end() -> void:
 	sfx.duck(0.5)
 	sfx.play("lose")
 	if not cheats.used:
-		main.record("endless_survival", score)
+		main.record("endless_survival", score, {"wave": director.wave, "kills": player.kills, "souls": souls_collected})
 	hud.show_sheet("Game over", director.summary())
 
 func _on_shift(pack: DimensionPack) -> void:

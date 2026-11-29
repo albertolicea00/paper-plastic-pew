@@ -20,6 +20,8 @@ var menu: MainMenu
 var game: GameMatch
 var options: Dictionary = {}
 var best: Dictionary = {}
+# The wave, kills and souls of each mode's best run.
+var best_runs: Dictionary = {}
 var app_version = ""
 var next_shift_line = 0
 var cheats_unlocked = false
@@ -44,6 +46,7 @@ func _ready() -> void:
 	if save.load(SAVE) == OK:
 		for mode in save.get_section_keys("best"):
 			best[mode] = save.get_value("best", mode, 0)
+			best_runs[mode] = save.get_value("best_run", mode, {})
 		for key in settings.keys():
 			settings[key] = save.get_value("settings", key, settings[key])
 	if options.has("autofire"):
@@ -106,10 +109,11 @@ func start(config: Dictionary) -> void:
 	game.setup(self, full)
 	add_child(game)
 
-func record(mode: String, score: int) -> void:
+func record(mode: String, score: int, run: Dictionary = {}) -> void:
 	if options.has("smoke") or score <= best.get(mode, 0):
 		return
 	best[mode] = score
+	best_runs[mode] = run
 	_save()
 
 func set_setting(key: String, value) -> void:
@@ -136,6 +140,8 @@ func _save() -> void:
 	var save = ConfigFile.new()
 	for key in best:
 		save.set_value("best", key, best[key])
+	for key in best_runs:
+		save.set_value("best_run", key, best_runs[key])
 	for key in settings:
 		save.set_value("settings", key, settings[key])
 	save.save(SAVE)
