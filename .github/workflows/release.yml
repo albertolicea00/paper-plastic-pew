@@ -164,6 +164,10 @@ jobs:
           printf '%s' "$ANDROID_RELEASE_KEYSTORE_B64" | base64 --decode > keys/release.jks
           printf '%s' "$ANDROID_RELEASE_PROPERTIES_B64" | base64 --decode > keys/release.properties
           unset ANDROID_RELEASE_KEYSTORE_B64 ANDROID_RELEASE_PROPERTIES_B64
+          # GitHub only masks the encoded secrets, so mask the decoded passwords too.
+          while IFS='=' read -r key value; do
+            case "$key" in storePassword|keyPassword) echo "::add-mask::${value%$'\r'}" ;; esac
+          done < keys/release.properties
           make android-release
           apk="builds/android/$RELEASE_STEM.apk"
           tools="$ANDROID_HOME/build-tools/36.0.0"
