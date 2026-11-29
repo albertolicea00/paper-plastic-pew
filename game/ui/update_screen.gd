@@ -250,7 +250,7 @@ static func classify_asset(asset_name: String) -> Dictionary:
 func _actions(retry: bool) -> void:
 	if retry:
 		header_actions.add_child(_mk_button("Check again", check))
-	header_actions.add_child(_mk_button("View source code", OS.shell_open.bind(REPO_URL)))
+	header_actions.add_child(_mk_button("Source code", OS.shell_open.bind(REPO_URL)))
 
 func _link(text: String, url: String) -> void:
 	var button = _mk_button(text, OS.shell_open.bind(url))
