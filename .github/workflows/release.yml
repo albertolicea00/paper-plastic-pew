@@ -1,0 +1,255 @@
+name: Build release assets
+run-name: Build ${{ inputs.targets || 'all' }} for ${{ inputs.tag || github.ref_name }}
+
+on:
+  push:
+    tags:
+      - 'v[0-9]+.[0-9]+.[0-9]+'
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: Git tag to build (for example, v0.1.2)
+        required: true
+        type: string
+      targets:
+        description: Platforms to build
+        type: choice
+        default: all
+        options:
+          - all
+          - windows
+          - android
+          - macos
+
+permissions:
+  contents: write
+
+concurrency:
+  group: release-assets-${{ inputs.tag || github.ref_name }}
+  cancel-in-progress: false
+
+env:
+  RELEASE_TAG: ${{ inputs.tag || github.ref_name }}
+  GODOT_VERSION: 4.6.3-stable
+
+defaults:
+  run:
+    shell: bash
+
+jobs:
+  prepare:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    outputs:
+      commit: ${{ steps.release.outputs.commit }}
+      endpoint: ${{ steps.release.outputs.endpoint }}
+      stem: ${{ steps.release.outputs.stem }}
+      windows: ${{ steps.release.outputs.windows }}
+      android: ${{ steps.release.outputs.android }}
+      macos: ${{ steps.release.outputs.macos }}
+    steps:
+      - name: Validate the tag format
+        run: '[[ "$RELEASE_TAG" =~ ^v[0-9]+\.[0-9]+\.[0-9]+$ ]]'
+
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
+        with:
+          ref: ${{ github.event_name == 'push' && github.sha || format('refs/tags/{0}', inputs.tag) }}
+          persist-credentials: false
+
+      - name: Find or create the release and select missing assets
+        id: release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TARGETS: ${{ inputs.targets || 'all' }}
+        run: |
+          read -r version code_paren < <(make --no-print-directory version)
+          code="${code_paren//[()]/}"
+          commit="$(git rev-parse HEAD)"
+          [[ "$RELEASE_TAG" == "v$version" ]]
+          stem="paper-plastic-pew-$RELEASE_TAG-$code-release"
+          releases="repos/$GITHUB_REPOSITORY/releases"
+          release_id="$(gh api --paginate "$releases?per_page=100" --jq ".[] | select(.tag_name == \"$RELEASE_TAG\") | .id")"
+          if [[ -z "$release_id" ]]; then
+            release_id="$(gh api "$releases" --method POST --jq .id \
+              -f tag_name="$RELEASE_TAG" -f name="$RELEASE_TAG" -f target_commitish="$commit" \
+              -F draft=true -F generate_release_notes=true)"
+          fi
+          [[ "$release_id" =~ ^[0-9]+$ ]]
+          endpoint="$releases/$release_id"
+          assets="$(gh api "$endpoint" --jq '.assets')"
+          {
+            printf 'commit=%s\n' "$commit"
+            printf 'stem=%s\n' "$stem"
+            printf 'endpoint=%s\n' "$endpoint"
+          } >> "$GITHUB_OUTPUT"
+          for target in windows android macos; do
+            [[ "$TARGETS" == all || "$TARGETS" == "$target" ]] || continue
+            case "$target" in
+              windows) name="$stem.exe.zip" ;;
+              android) name="$stem.apk" ;;
+              macos) name="$stem.dmg" ;;
+            esac
+            state="$(jq -r --arg name "$name" '.[] | select(.name == $name) | .state' <<< "$assets")"
+            case "$state" in
+              '') printf '%s=true\n' "$target" >> "$GITHUB_OUTPUT" ;;
+              uploaded) printf 'Already attached: `%s`\n' "$name" >> "$GITHUB_STEP_SUMMARY" ;;
+              *) echo "::error::Existing asset $name has state $state"; exit 1 ;;
+            esac
+          done
+
+  windows-android:
+    needs: prepare
+    if: needs.prepare.outputs.windows == 'true' || needs.prepare.outputs.android == 'true'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 25
+    env:
+      RELEASE_STEM: ${{ needs.prepare.outputs.stem }}
+      RELEASE_ENDPOINT: ${{ needs.prepare.outputs.endpoint }}
+      BUILD_WINDOWS: ${{ needs.prepare.outputs.windows }}
+      BUILD_ANDROID: ${{ needs.prepare.outputs.android }}
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
+        with:
+          ref: ${{ needs.prepare.outputs.commit }}
+          persist-credentials: false
+
+      - name: Install Godot and configure the Android SDK
+        run: |
+          base="https://github.com/godotengine/godot/releases/download/$GODOT_VERSION"
+          godot_dir="$RUNNER_TEMP/godot"
+          templates="${XDG_DATA_HOME:-$HOME/.local/share}/godot/export_templates/${GODOT_VERSION/-/.}"
+          settings="${XDG_CONFIG_HOME:-$HOME/.config}/godot"
+          mkdir -p "$godot_dir" "$templates" "$settings"
+          curl --fail --location --retry 3 "$base/Godot_v${GODOT_VERSION}_linux.x86_64.zip" -o "$godot_dir/editor.zip"
+          unzip -q "$godot_dir/editor.zip" -d "$godot_dir"
+          mv "$godot_dir/Godot_v${GODOT_VERSION}_linux.x86_64" "$godot_dir/godot"
+          echo "$godot_dir" >> "$GITHUB_PATH"
+          curl --fail --location --retry 3 "$base/Godot_v${GODOT_VERSION}_export_templates.tpz" -o "$godot_dir/templates.tpz"
+          if [[ "$BUILD_WINDOWS" == true ]]; then
+            unzip -qj "$godot_dir/templates.tpz" 'templates/windows_release_x86_64.exe' -d "$templates"
+          fi
+          if [[ "$BUILD_ANDROID" != true ]]; then
+            exit 0
+          fi
+          unzip -qj "$godot_dir/templates.tpz" 'templates/android_release.apk' -d "$templates"
+          cat > "$settings/editor_settings-4.6.tres" <<EOF
+          [gd_resource type="EditorSettings" format=3]
+
+          [resource]
+          export/android/android_sdk_path = "$ANDROID_HOME"
+          export/android/java_sdk_path = "$JAVA_HOME_17_X64"
+          EOF
+          echo "JAVA_HOME=$JAVA_HOME_17_X64" >> "$GITHUB_ENV"
+          echo "$JAVA_HOME_17_X64/bin" >> "$GITHUB_PATH"
+
+      - name: Export and test the Windows ZIP
+        if: env.BUILD_WINDOWS == 'true'
+        run: |
+          make exe
+          exe="builds/windows/$RELEASE_STEM.exe"
+          [[ "$(head -c 2 "$exe")" == MZ ]]
+          zip -j "$exe.zip" "$exe"
+          unzip -t "$exe.zip"
+
+      - name: Export and verify the signed Android APK
+        if: env.BUILD_ANDROID == 'true'
+        env:
+          ANDROID_RELEASE_KEYSTORE_B64: ${{ secrets.ANDROID_RELEASE_KEYSTORE_B64 }}
+          ANDROID_RELEASE_PROPERTIES_B64: ${{ secrets.ANDROID_RELEASE_PROPERTIES_B64 }}
+        run: |
+          [[ -n "$ANDROID_RELEASE_KEYSTORE_B64" && -n "$ANDROID_RELEASE_PROPERTIES_B64" ]]
+          umask 077
+          mkdir -p keys
+          trap 'rm -f keys/release.jks keys/release.properties' EXIT
+          printf '%s' "$ANDROID_RELEASE_KEYSTORE_B64" | base64 --decode > keys/release.jks
+          printf '%s' "$ANDROID_RELEASE_PROPERTIES_B64" | base64 --decode > keys/release.properties
+          unset ANDROID_RELEASE_KEYSTORE_B64 ANDROID_RELEASE_PROPERTIES_B64
+          make android-release
+          apk="builds/android/$RELEASE_STEM.apk"
+          tools="$ANDROID_HOME/build-tools/36.0.0"
+          "$tools/apksigner" verify --print-certs "$apk"
+          badging="$("$tools/aapt" dump badging "$apk")"
+          code="$(make --no-print-directory version | sed -E 's/.*\(([0-9]+)\)/\1/')"
+          grep -F "package: name='com.paper.plastic.pew' versionCode='$code' versionName='${RELEASE_TAG#v}'" <<< "$badging"
+
+      - name: Upload and verify the release assets
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          paths=()
+          if [[ "$BUILD_WINDOWS" == true ]]; then
+            paths+=("builds/windows/$RELEASE_STEM.exe.zip")
+          fi
+          if [[ "$BUILD_ANDROID" == true ]]; then
+            paths+=("builds/android/$RELEASE_STEM.apk")
+          fi
+          for path in "${paths[@]}"; do
+            name="${path##*/}"
+            digest="sha256:$(sha256sum "$path" | cut -d' ' -f1)"
+            query=".assets[] | select(.name == \"$name\")"
+            existing="$(gh api "$RELEASE_ENDPOINT" --jq "$query | .state")"
+            if [[ -z "$existing" ]]; then
+              gh release upload "$RELEASE_TAG" "$path" --repo "$GITHUB_REPOSITORY"
+            fi
+            remote="$(gh api "$RELEASE_ENDPOINT" --jq "$query | select(.state == \"uploaded\") | .digest")"
+            if [[ "$remote" != "$digest" ]]; then
+              echo "::error::GitHub asset digest does not match $name"
+              exit 1
+            fi
+            printf 'Verified `%s` on GitHub (%s)\n' "$name" "$digest" >> "$GITHUB_STEP_SUMMARY"
+          done
+
+  macos:
+    needs: prepare
+    if: needs.prepare.outputs.macos == 'true'
+    runs-on: macos-15
+    timeout-minutes: 25
+    env:
+      RELEASE_DMG: builds/macos/${{ needs.prepare.outputs.stem }}.dmg
+      RELEASE_ENDPOINT: ${{ needs.prepare.outputs.endpoint }}
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
+        with:
+          ref: ${{ needs.prepare.outputs.commit }}
+          persist-credentials: false
+
+      - name: Install Godot and the macOS template
+        run: |
+          base="https://github.com/godotengine/godot/releases/download/$GODOT_VERSION"
+          godot_dir="$RUNNER_TEMP/godot"
+          templates="$HOME/Library/Application Support/Godot/export_templates/${GODOT_VERSION/-/.}"
+          mkdir -p "$godot_dir" "$templates"
+          curl --fail --location --retry 3 "$base/Godot_v${GODOT_VERSION}_macos.universal.zip" -o "$godot_dir/editor.zip"
+          ditto -x -k "$godot_dir/editor.zip" "$godot_dir"
+          curl --fail --location --retry 3 "$base/Godot_v${GODOT_VERSION}_export_templates.tpz" -o "$godot_dir/templates.tpz"
+          unzip -qj "$godot_dir/templates.tpz" 'templates/macos.zip' -d "$templates"
+
+      - name: Export and verify the universal DMG
+        run: |
+          make dmg GODOT_BIN="$RUNNER_TEMP/godot/Godot.app/Contents/MacOS/Godot"
+          hdiutil verify "$RELEASE_DMG"
+          mount_dir="$(mktemp -d "$RUNNER_TEMP/dmg.XXXXXX")"
+          hdiutil attach "$RELEASE_DMG" -readonly -nobrowse -mountpoint "$mount_dir"
+          trap 'hdiutil detach "$mount_dir"' EXIT
+          app="$(find "$mount_dir" -maxdepth 1 -name "*.app" -print -quit)"
+          codesign --verify --deep --strict --verbose=2 "$app"
+          executable="$(/usr/libexec/PlistBuddy -c 'Print CFBundleExecutable' "$app/Contents/Info.plist")"
+          lipo "$app/Contents/MacOS/$executable" -verify_arch x86_64 arm64
+
+      - name: Upload and verify the DMG
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          name="${RELEASE_DMG##*/}"
+          digest="sha256:$(shasum -a 256 "$RELEASE_DMG" | cut -d' ' -f1)"
+          query=".assets[] | select(.name == \"$name\")"
+          existing="$(gh api "$RELEASE_ENDPOINT" --jq "$query | .state")"
+          if [[ -z "$existing" ]]; then
+            gh release upload "$RELEASE_TAG" "$RELEASE_DMG" --repo "$GITHUB_REPOSITORY"
+          fi
+          remote="$(gh api "$RELEASE_ENDPOINT" --jq "$query | select(.state == \"uploaded\") | .digest")"
+          if [[ "$remote" != "$digest" ]]; then
+            echo "::error::GitHub asset digest does not match $name"
+            exit 1
+          fi
+          printf 'Verified `%s` on GitHub (%s)\n' "$name" "$digest" >> "$GITHUB_STEP_SUMMARY"
