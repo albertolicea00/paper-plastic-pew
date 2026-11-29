@@ -9,6 +9,7 @@ extends Control
 ##   --menu-objects=<kind,kind,...> (force desk objects by pack order)
 ##   --menu-start (press Start after a moment, for automated checks)
 ##   --menu-shift-offer (preview the rapid-browsing prompt in a capture)
+##   --menu-updates (open the GitHub Releases update check)
 
 signal start_requested(config: Dictionary)
 
@@ -47,7 +48,7 @@ var go: Button
 var controls: Button
 var settings: Button
 var credits: Button
-var quit: Button
+var updates: Button
 var active_screen: Control
 var shift_offer: ColorRect
 var recent_steps: Array[int] = []
@@ -92,6 +93,8 @@ func _ready() -> void:
 		_info(options.get("menu-info", "controls"))
 		if options.has("menu-device"):
 			active_screen.call_deferred("_switch", options.get("menu-device", "keyboard"))
+	if options.has("menu-updates"):
+		_open_updates()
 	if options.has("menu-settings"):
 		_open_settings()
 	if options.has("capture") and options.has("menu-shift-offer"):
@@ -115,10 +118,9 @@ func _build_actions() -> void:
 	credits = _button("Credits", func(): _info("credits"))
 	credits.custom_minimum_size.x = 112.0
 	top_actions.add_child(credits)
-	quit = _button("Quit", func(): get_tree().quit())
-	quit.custom_minimum_size.x = 80.0
-	quit.visible = not (OS.has_feature("mobile") or OS.has_feature("web"))
-	top_actions.add_child(quit)
+	updates = _button("Updates", _open_updates)
+	updates.custom_minimum_size.x = 112.0
+	top_actions.add_child(updates)
 	best_score = _label(self, HORIZONTAL_ALIGNMENT_RIGHT)
 
 	play_actions = VBoxContainer.new()
@@ -136,9 +138,8 @@ func _build_actions() -> void:
 		support.add_child(button)
 	controls.focus_neighbor_right = controls.get_path_to(settings)
 	settings.focus_neighbor_left = settings.get_path_to(controls)
-	if quit.visible:
-		credits.focus_neighbor_right = credits.get_path_to(quit)
-		quit.focus_neighbor_left = quit.get_path_to(credits)
+	credits.focus_neighbor_right = credits.get_path_to(updates)
+	updates.focus_neighbor_left = updates.get_path_to(credits)
 
 	prev = _button("<", func(): _step(-1))
 	next = _button(">", func(): _step(1))
@@ -153,6 +154,12 @@ func _info(which: String) -> void:
 	active_screen = screen
 	add_child(screen)
 	screen.open(_pack(), which, _restore_menu_focus)
+
+func _open_updates() -> void:
+	var screen = UpdateScreen.new()
+	active_screen = screen
+	add_child(screen)
+	screen.open_updates(_pack(), main.app_version, _restore_menu_focus)
 
 func _open_settings() -> void:
 	var screen = SettingsScreen.new()
@@ -383,7 +390,7 @@ func _refresh() -> void:
 	var score: int = main.best.get("endless_survival", 0)
 	best_score.visible = score > 0
 	_write(best_score, "Best score %d" % score, 15, pack.color("ui_accent"), 0.0, 5)
-	for button in [controls, settings, credits, quit]:
+	for button in [controls, settings, credits, updates]:
 		_skin(button, false, 20)
 	_skin(go, true, 32)
 	for arrow in [prev, next]:

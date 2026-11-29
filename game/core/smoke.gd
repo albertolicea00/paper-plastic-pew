@@ -269,6 +269,16 @@ func check_shift_offer() -> void:
 	await get_tree().physics_frame
 	check(game.dimensions.active != chosen and game.player == player and game.arena == arena, "shift mode did not change dimensions mid-run")
 
+func check_update_screen() -> void:
+	var menu: MainMenu = main.menu
+	check(menu.updates.visible, "the main menu has no Updates action")
+	check(UpdateScreen.compare_versions("v0.2.0", "0.1.9") == 1 and UpdateScreen.compare_versions("v0.1.1-beta", "0.1.1") == 0 and UpdateScreen.compare_versions("0.1", "0.1.1") == -1, "release versions compare incorrectly")
+	check(UpdateScreen.classify_asset("paper-plastic-pew-v0.1.1-2-release.apk").label == "Android (.apk)", "release assets are mislabelled")
+	menu.updates.pressed.emit()
+	var screen = menu.active_screen
+	check(screen is UpdateScreen and screen.request == null, "the update check opened without its screen or contacted the network in smoke mode")
+	screen._close()
+
 func check_cheat_mode() -> void:
 	var game = await start_combat_check([])
 	game.set_paused(true)
@@ -459,10 +469,11 @@ func run() -> void:
 	main.show_menu()
 	await get_tree().process_frame
 	check(is_instance_valid(main.menu), "menu did not open")
+	check_update_screen()
 	await check_shift_offer()
 	await check_cheat_mode()
 	if failures.is_empty():
-		print("SMOKE PASS: %d dimensions, endless survival, soul pickups, abilities HUD, enemy tactics, the shift offer and cheat mode" % dimensions.packs.size())
+		print("SMOKE PASS: %d dimensions, endless survival, soul pickups, abilities HUD, enemy tactics, the update check, the shift offer and cheat mode" % dimensions.packs.size())
 	main.sfx.stop_all()
 	await get_tree().create_timer(0.2).timeout
 	get_tree().quit(0 if failures.is_empty() else 1)
