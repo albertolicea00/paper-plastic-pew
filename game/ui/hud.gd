@@ -4,7 +4,9 @@ extends Control
 ## corner radius, border, drop shadow and tilt come from the active pack's
 ## palette (ui_*) and "hud" block.
 
-const SOUL_SIZE = Vector2(268, 52)
+const METER_SIZE = Vector2(300, 34)
+const SOUL_BLUE = Color("3288f5")
+const PAUSE_WIDTH = 42.0
 const STATUS_GAP = 10.0
 
 var game: GameMatch
@@ -84,14 +86,14 @@ func _build_status_buttons() -> void:
 
 func _soul_rect() -> Rect2:
 	var inset = TouchSticks.safe_insets(self)
-	return Rect2(Vector2(size.x - inset[2] - 24.0 - SOUL_SIZE.x - SOUL_SIZE.y - STATUS_GAP, inset[1] + 20.0), SOUL_SIZE)
+	return Rect2(Vector2(size.x - inset[2] - 24.0 - METER_SIZE.x - PAUSE_WIDTH - STATUS_GAP, inset[1] + 20.0), METER_SIZE)
 
 func _layout_status() -> void:
 	var souls = _soul_rect()
 	pause_button.position = Vector2(souls.end.x + STATUS_GAP, souls.position.y)
-	pause_button.size = Vector2.ONE * SOUL_SIZE.y
-	abilities_button.position = Vector2(souls.position.x, souls.end.y + STATUS_GAP)
-	abilities_button.size = Vector2(SOUL_SIZE.x + SOUL_SIZE.y + STATUS_GAP, abilities_summary.get_combined_minimum_size().y + 18.0)
+	pause_button.size = Vector2(PAUSE_WIDTH, souls.size.y)
+	abilities_button.position = souls.position + Vector2(0.0, souls.size.y + STATUS_GAP)
+	abilities_button.size = Vector2(souls.size.x + PAUSE_WIDTH + STATUS_GAP, abilities_summary.get_combined_minimum_size().y + 18.0)
 
 func _refresh_abilities_summary() -> void:
 	var build = game.player.build
@@ -533,7 +535,7 @@ func _draw() -> void:
 	if game.main.settings.get("fps", false):
 		_text(Vector2(left, size.y - inset[3] - 16.0), "%d FPS" % Engine.get_frames_per_second(), 16, Color(fg, 0.8), HORIZONTAL_ALIGNMENT_LEFT, 5)
 	# Health, dash cooldown, and weapon on the left.
-	_bar(Rect2(left, top, 300, 34), player.health / player.max_health, pack.color("ui_danger") if player.health < 35 else pack.color("pickup_health"))
+	_bar(Rect2(Vector2(left, top), METER_SIZE), player.health / player.max_health, pack.color("ui_danger") if player.health < 35 else pack.color("pickup_health"))
 	_text(Vector2(left + 14, top + 25), "%d" % ceilf(player.health), 20, fg, HORIZONTAL_ALIGNMENT_LEFT, 6)
 	_bar(Rect2(left, top + 39, 180, 14), 1.0 - player.dash_wait / player.dash_cooldown, accent)
 	_panel(Rect2(left, top + 63, 210, 44), pack.color("ui_bg"), -1.0)
@@ -542,12 +544,8 @@ func _draw() -> void:
 	var souls = _soul_rect()
 	var maxed = player.build.picks >= RunBuild.LIMIT
 	var progress = "Build complete" if maxed else "Souls  %d / %d" % [mini(game.souls, game.soul_target), game.soul_target]
-	_panel(souls, pack.color("ui_bg"), 0.0)
-	_text(souls.position + Vector2(14, 28), progress, 19, fg, HORIZONTAL_ALIGNMENT_LEFT, 0, souls.size.x - 28.0)
-	var track = Rect2(souls.position + Vector2(14, 37), Vector2(souls.size.x - 28.0, 5))
-	draw_rect(track, Color(fg, 0.22))
-	track.size.x *= 1.0 if maxed else clampf(float(game.souls) / game.soul_target, 0.0, 1.0)
-	draw_rect(track, pack.color("pickup_soul"))
+	_bar(souls, 1.0 if maxed else float(game.souls) / game.soul_target, SOUL_BLUE)
+	_text(souls.position + Vector2(14, 25), progress, 20, fg, HORIZONTAL_ALIGNMENT_LEFT, 6, souls.size.x - 28.0)
 
 	var middle = size.x * 0.5
 	_panel(Rect2(middle - 150, top, 300, 46), pack.color("ui_bg"), 1.0)
