@@ -10,8 +10,10 @@ const RELEASES_API_URL = "https://api.github.com/repos/albertolicea00/paper-plas
 var installed = ""
 var title: Label
 var subtitle: Label
+var header_actions: HBoxContainer
 var body: VBoxContainer
 var back: Button
+var footer: HBoxContainer
 var request: HTTPRequest
 var dots: Timer
 
@@ -37,7 +39,16 @@ func open_updates(active_pack: DimensionPack, version: String, closer: Callable)
 	var column = VBoxContainer.new()
 	column.add_theme_constant_override("separation", 12)
 	frame.add_child(column)
-	title = _text(column, "", 40, pack.color("ui_accent"))
+	# Check again and View source sit beside the title; the GitHub link beside Back.
+	var header = HBoxContainer.new()
+	header.add_theme_constant_override("separation", 12)
+	column.add_child(header)
+	title = _text(header, "", 40, pack.color("ui_accent"))
+	title.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	title.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
+	header_actions = HBoxContainer.new()
+	header_actions.add_theme_constant_override("separation", 12)
+	header.add_child(header_actions)
 	subtitle = _text(column, "", 18, pack.color("ui_fg"))
 	column.add_child(_rule())
 	body = VBoxContainer.new()
@@ -47,7 +58,11 @@ func open_updates(active_pack: DimensionPack, version: String, closer: Callable)
 	back = _mk_button("Back", _close)
 	back.custom_minimum_size = Vector2(0, 60)
 	back.add_theme_font_size_override("font_size", 26)
-	column.add_child(back)
+	back.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	footer = HBoxContainer.new()
+	footer.add_theme_constant_override("separation", 12)
+	column.add_child(footer)
+	footer.add_child(back)
 	check()
 
 func check() -> void:
@@ -104,7 +119,7 @@ func _show_error(message: String) -> void:
 	_actions(true)
 	_text(body, "Could not check automatically", 24, pack.color("ui_accent"))
 	_text(body, message, 18, pack.color("ui_fg")).autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	body.add_child(_mk_button("Open GitHub Releases", OS.shell_open.bind(RELEASES_PAGE_URL)))
+	_link("Open GitHub Releases", RELEASES_PAGE_URL)
 
 func _show_release(release: Dictionary) -> void:
 	var tag = str(release.get("tag_name", "v" + installed))
@@ -144,12 +159,8 @@ func _show_release(release: Dictionary) -> void:
 		grid.add_child(button)
 
 	var notes_title = str(release.get("name", "")).strip_edges()
-	var header = HBoxContainer.new()
-	header.add_theme_constant_override("separation", 16)
-	body.add_child(header)
-	var heading = _text(header, "Release notes · " + (notes_title if notes_title != "" else "v" + clean_tag), 24, pack.color("ui_accent"))
-	heading.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	header.add_child(_mk_button("Open release on GitHub", OS.shell_open.bind(str(release.get("html_url", RELEASES_PAGE_URL)))))
+	_text(body, "Release notes · " + (notes_title if notes_title != "" else "v" + clean_tag), 24, pack.color("ui_accent"))
+	_link("Open release on GitHub", str(release.get("html_url", RELEASES_PAGE_URL)))
 	var scroll = ScrollContainer.new()
 	scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
 	scroll.size_flags_vertical = Control.SIZE_EXPAND_FILL
@@ -237,23 +248,21 @@ static func classify_asset(asset_name: String) -> Dictionary:
 	return {"label": asset_name, "preferred": false}
 
 func _actions(retry: bool) -> void:
-	var row = HBoxContainer.new()
-	row.alignment = BoxContainer.ALIGNMENT_CENTER
-	row.add_theme_constant_override("separation", 16)
-	body.add_child(row)
 	if retry:
-		var again = _mk_button("Check again", check)
-		again.custom_minimum_size.x = 220
-		row.add_child(again)
-	var source = _mk_button("View source code", OS.shell_open.bind(REPO_URL))
-	source.custom_minimum_size.x = 240
-	row.add_child(source)
+		header_actions.add_child(_mk_button("Check again", check))
+	header_actions.add_child(_mk_button("View source code", OS.shell_open.bind(REPO_URL)))
+
+func _link(text: String, url: String) -> void:
+	var button = _mk_button(text, OS.shell_open.bind(url))
+	button.add_theme_font_size_override("font_size", 26)
+	footer.add_child(button)
 
 func _reset(heading: String, note: String) -> void:
 	title.text = _case(heading)
 	subtitle.text = _case(note)
-	for child in body.get_children():
-		body.remove_child(child)
+	var stale = body.get_children() + header_actions.get_children() + footer.get_children().filter(func(child): return child != back)
+	for child in stale:
+		child.get_parent().remove_child(child)
 		child.queue_free()
 
 func _text(parent: Control, text: String, text_size: int, tone: Color) -> Label:
